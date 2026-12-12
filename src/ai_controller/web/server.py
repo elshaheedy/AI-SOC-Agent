@@ -1035,7 +1035,10 @@ async def _web_startup():
             investigator = get_investigator()
             install_hooks(investigator)
             investigator.start()
-            logger.info("Case investigator started")
+            from ...cases.intake import get_intake
+
+            get_intake().start()
+            logger.info("Case investigator and alert intake started")
         except Exception:
             logger.warning("Case investigator not started", exc_info=True)
 
@@ -1084,6 +1087,9 @@ def _web_shutdown_sync() -> None:
         from ...cases.runner import get_investigator
 
         get_investigator().stop_nowait()
+        from ...cases.intake import get_intake
+
+        get_intake().stop_nowait()
     except Exception:
         logger.debug("Case investigator stop failed", exc_info=True)
     try:

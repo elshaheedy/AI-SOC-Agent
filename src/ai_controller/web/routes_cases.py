@@ -9,6 +9,8 @@
 - ``POST /api/cases/{id}/questions/{qid}``    analyst answers an agent question (re-queues the case)
 - ``POST /api/cases/{id}/notes``              analyst note
 - ``POST /api/cases/{id}/investigate``        queue the case again (after Error, or to re-check)
+- ``GET  /api/cases/intake``                  which connectors feed the queue, last pull result
+- ``POST /api/cases/intake/pull``             pull new alerts now
 - ``GET  /api/response-mode``                 verdict-only or approval mode
 
 Everything here writes only SamiGPT's own case records. The UI renders case
@@ -100,6 +102,25 @@ async def case_stats() -> Dict[str, Any]:
 @router.get("/api/cases/questions")
 async def open_questions() -> Dict[str, Any]:
     return {"success": True, "questions": get_store().open_questions()}
+
+
+@router.get("/api/cases/intake")
+async def intake_status() -> Dict[str, Any]:
+    from ...cases.intake import get_intake, intake_connectors, intake_settings
+
+    return {"success": True, "settings": intake_settings(),
+            "connectors": [c.get("id") for c in intake_connectors()], "last_run": get_intake().last_run}
+
+
+@router.post("/api/cases/intake/pull")
+async def intake_pull(request: Request) -> Dict[str, Any]:
+    import asyncio
+
+    from ...cases.intake import get_intake
+
+    report = await asyncio.to_thread(get_intake().pull)
+    record_action(_user(request), "pulled new alerts into the queue")
+    return {"success": True, "report": report}
 
 
 @router.get("/api/cases/{case_id}")
