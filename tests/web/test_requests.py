@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+import pytest
+
 from fastapi.testclient import TestClient
 
 from src.ai_controller.web.auth import COOKIE_NAME, SessionManagerAuth, WebAuthConfig, _login_failures, _sessions, hash_password
@@ -118,6 +120,7 @@ def test_requests_sync_reports_linked_tickets(tmp_path):
     assert "No linked tickets" in body["message"]
 
 
+@pytest.mark.usefixtures("approval_mode")
 def test_requests_api_create_list_deny(tmp_path):
     client = _client(tmp_path)
     catalog = client.get("/api/requests/catalog")

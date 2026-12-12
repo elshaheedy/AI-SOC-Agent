@@ -1,3 +1,4 @@
+import pytest
 import asyncio
 import os
 
@@ -444,6 +445,7 @@ def test_identity_no_opens_elastic_case_not_iris(tmp_path, monkeypatch):
     ).lower() or "New ASN" in (opened["description"] or "")
 
 
+@pytest.mark.usefixtures("approval_mode")
 def test_isolate_approve_does_not_call_elastic_defend(tmp_path, monkeypatch):
     """Host isolation is intentionally stubbed — Approve must not hit SIEM/EDR."""
     queue = ApprovalQueue(str(tmp_path))
@@ -465,6 +467,7 @@ def test_isolate_approve_does_not_call_elastic_defend(tmp_path, monkeypatch):
     assert done.payload["endpoint_id"] == "host-1"
 
 
+@pytest.mark.usefixtures("approval_mode")
 def test_release_isolation_approve_is_stubbed(tmp_path, monkeypatch):
     queue = ApprovalQueue(str(tmp_path))
     siem = _FakeSIEM()
@@ -1310,6 +1313,7 @@ def test_same_flow_different_alert_ids_collapse_and_remember_ids(tmp_path, monke
     assert len(pending) == 1
 
 
+@pytest.mark.usefixtures("approval_mode")
 def test_isolate_endpoint_dedupes_by_endpoint(tmp_path, monkeypatch):
     monkeypatch.setattr(
         "src.ai_controller.approval_queue.enrichment.resolve_clients",

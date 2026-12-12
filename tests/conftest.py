@@ -117,3 +117,15 @@ try:
     _hsettings.load_profile(_os.environ.get("HYPOTHESIS_PROFILE", "default"))
 except ImportError:  # hypothesis is a dev dependency
     pass
+
+
+@pytest.fixture(autouse=True)
+def _default_response_mode(monkeypatch):
+    """Tests start in the product default (verdict-only) unless they opt out."""
+    monkeypatch.delenv("SAMIGPT_RESPONSE_MODE", raising=False)
+
+
+@pytest.fixture
+def approval_mode(monkeypatch):
+    """Run a test with response actions allowed through the approval queue."""
+    monkeypatch.setenv("SAMIGPT_RESPONSE_MODE", "approval")
