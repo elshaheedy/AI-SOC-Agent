@@ -43,6 +43,7 @@ from .routes_setup import router as setup_router
 from .routes_detections import router as detections_router
 from .routes_connectors import router as connectors_router
 from .routes_cases import router as cases_router
+from .routes_knowledge import router as knowledge_router
 from .routes_health import router as health_router
 
 logger = get_logger("sami.ai_controller.web.server")
@@ -147,6 +148,7 @@ app.include_router(setup_router)
 app.include_router(detections_router)
 app.include_router(connectors_router)
 app.include_router(cases_router)
+app.include_router(knowledge_router)
 app.include_router(health_router)
 
 # Initialize components

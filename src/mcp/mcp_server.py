@@ -325,9 +325,10 @@ class SamiGPTMCPServer:
 
     def _register_case_workflow_tools(self) -> None:
         """Tools the agent uses to record evidence, ask the analyst and submit a verdict."""
-        from . import case_tools
+        from . import case_tools, knowledge_tools
 
         case_tools.register(self)
+        knowledge_tools.register(self)
 
     def _register_upstream_tools(self) -> None:
         from . import upstream_tools

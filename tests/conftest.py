@@ -136,7 +136,12 @@ def _isolated_case_store(tmp_path_factory, monkeypatch):
     """Every test gets its own empty case folder."""
     from src.cases import store as case_store
 
+    from src.knowledge import reset_knowledge
+
     folder = tmp_path_factory.mktemp("cases")
     monkeypatch.setenv("SAMIGPT_CASES_DIR", str(folder))
     case_store.reset_store(folder)
+    knowledge_file = folder / "knowledge.json"
+    monkeypatch.setenv("SAMIGPT_KNOWLEDGE_FILE", str(knowledge_file))
+    reset_knowledge(knowledge_file)
     yield
