@@ -159,7 +159,7 @@ def test_plaintext_audit_skips_placeholders_refs_and_hash():
         "thehive": {"api_key": "your-thehive-api-key-here"},
         "iris": {"api_key": "env:IRIS"},
         "web": {"password": "$argon2id$v=19$...", "session_secret": "realsecretvalue1234567890"},
-        "elastic": {"clusters": [{"api_key": "AbCdEf123456"}]},
+        "elastic": {"clusters": [{"api_key": "AbCdEf123456"}]},  # gitleaks:allow (fake test value)
     }
     assert plaintext_secret_paths(data) == ["web.session_secret", "elastic.clusters[0].api_key"]
 

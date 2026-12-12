@@ -76,6 +76,13 @@ def _fast_resilience(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _no_host_lab_rules(tmp_path_factory, monkeypatch):
+    """Never read the Home Lab rules folder of the machine running the tests."""
+    rules = tmp_path_factory.mktemp("lab-rules")
+    monkeypatch.setenv("SAMI_LAB_RULES_DIR", str(rules))
+
+
+@pytest.fixture(autouse=True)
 def _isolated_runtime_state(tmp_path):
     """Dead letters, heartbeats and metrics are process-wide; give each test fresh ones."""
     from src.core import dead_letters, heartbeat, metrics

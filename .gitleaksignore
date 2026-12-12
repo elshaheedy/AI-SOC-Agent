@@ -1,0 +1,2 @@
+# Fake api_key used as a test value in tests/core/test_secret_refs.py (P0.4).
+047cbf492bad21a1a32dabcf153e7cd4067fcace:tests/core/test_secret_refs.py:generic-api-key:162
