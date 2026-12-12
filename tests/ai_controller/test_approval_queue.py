@@ -714,6 +714,16 @@ def _engineering_payload(number=42, state="open"):
 
 
 def test_queue_tabs_filter_job_tabs_and_legacy_unions(tmp_path, monkeypatch):
+    # The fine-tune must match a Home Lab rule or it is refiled as Visibility.
+    # Stub the rule lookup so the test does not depend on the host's rules folder.
+    monkeypatch.setattr(
+        "src.ai_controller.approval_queue.service.ApprovalQueue._enrich_informational",
+        lambda self, action_type, payload: {**payload, "rule_found": True},
+    )
+    monkeypatch.setattr(
+        "src.ai_controller.approval_queue.enrichment.resolve_clients",
+        lambda cluster_id=None: ClientBundle(),
+    )
     queue = ApprovalQueue(str(tmp_path))
     monkeypatch.setattr(
         "src.ai_controller.approval_queue.service.resolve_clients",

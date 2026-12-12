@@ -34,7 +34,7 @@ from datetime import datetime
 from pathlib import Path
 
 # Add project root to path
-project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.insert(0, project_root)
 
 
@@ -232,7 +232,7 @@ def clear_all(skip_confirmation: bool = False, skip_siem: bool = False):
     # Define scripts to run in order
     all_scripts = [
         {
-            "path": "tests/integrations/siem/clear_last_24_hours.py",
+            "path": "scripts/live/clear_last_24_hours.py",
             "name": "Clear Elasticsearch (last 24 hours)",
             "description": "Deletes the last 24 hours of data from Elasticsearch indices"
         },

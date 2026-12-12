@@ -13,7 +13,7 @@ from datetime import datetime
 # Add project root to path
 # File is at: tests/integrations/siem/test_get_recent_alerts.py
 # Need to go up 4 levels: siem -> integrations -> tests -> project root
-project_root = Path(__file__).parent.parent.parent.parent
+project_root = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(project_root))
 
 from src.core.config_storage import load_config_from_file

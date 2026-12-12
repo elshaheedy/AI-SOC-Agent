@@ -119,10 +119,10 @@ class TestPriorityToTheHivePriority:
 
     def test_all_priority_mappings(self):
         """Test all priority values map correctly."""
-        assert priority_to_thehive_priority(CasePriority.LOW).value == "low"
-        assert priority_to_thehive_priority(CasePriority.MEDIUM).value == "medium"
-        assert priority_to_thehive_priority(CasePriority.HIGH).value == "high"
-        assert priority_to_thehive_priority(CasePriority.CRITICAL).value == "critical"
+        assert priority_to_thehive_priority(CasePriority.LOW).value == "Low"
+        assert priority_to_thehive_priority(CasePriority.MEDIUM).value == "Medium"
+        assert priority_to_thehive_priority(CasePriority.HIGH).value == "High"
+        assert priority_to_thehive_priority(CasePriority.CRITICAL).value == "Critical"
 
 
 class TestCommentToTheHivePayload:

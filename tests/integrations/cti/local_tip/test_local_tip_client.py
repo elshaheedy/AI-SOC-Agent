@@ -234,7 +234,7 @@ class TestLocalTipCTIClient:
         with pytest.raises(IntegrationError) as exc_info:
             client.lookup_hash("abc123")
         
-        assert "Failed to lookup hash" in str(exc_info.value)
+        assert "API request failed" in str(exc_info.value)  # propagated unchanged, no double wrap
 
     @patch("src.integrations.cti.local_tip.local_tip_client.LocalTipHttpClient.lookup_hash")
     def test_lookup_hash_generic_exception(self, mock_lookup):

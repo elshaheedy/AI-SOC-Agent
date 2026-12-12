@@ -6,7 +6,7 @@ import os
 import sys
 
 # Add project root to path
-project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../.."))
+project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "../.."))
 sys.path.insert(0, project_root)
 
 from src.core.config_storage import load_config_from_file, save_config_to_file

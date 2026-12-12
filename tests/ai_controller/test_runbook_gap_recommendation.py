@@ -45,9 +45,9 @@ def test_enrich_runbook_gap_flags_possible_match_for_login():
 def test_enrich_runbook_gap_suggests_path_for_unknown_type():
     enriched = enrich_runbook_gap(
         {
-            "title": "Need case runbook: Quantum Widget Abuse",
-            "description": "No existing playbook covers quantum widget abuse on OT hosts.",
-            "rule_name": "Quantum Widget Abuse",
+            "title": "Need case runbook: Quantum Teleporter Tampering",
+            "description": "No existing playbook covers quantum teleporter tampering on OT hosts.",
+            "rule_name": "Quantum Teleporter Tampering",
             "soc_tier": "soc1",
         }
     )
