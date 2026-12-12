@@ -117,3 +117,35 @@ try:
     _hsettings.load_profile(_os.environ.get("HYPOTHESIS_PROFILE", "default"))
 except ImportError:  # hypothesis is a dev dependency
     pass
+
+
+@pytest.fixture(autouse=True)
+def _default_response_mode(monkeypatch):
+    """Tests start in the product default (verdict-only) unless they opt out."""
+    monkeypatch.delenv("SAMIGPT_RESPONSE_MODE", raising=False)
+
+
+@pytest.fixture
+def approval_mode(monkeypatch):
+    """Run a test with response actions allowed through the approval queue."""
+    monkeypatch.setenv("SAMIGPT_RESPONSE_MODE", "approval")
+
+
+@pytest.fixture(autouse=True)
+def _isolated_case_store(tmp_path_factory, monkeypatch):
+    """Every test gets its own empty case folder."""
+    from src.cases import store as case_store
+
+    from src.knowledge import reset_knowledge
+
+    folder = tmp_path_factory.mktemp("cases")
+    monkeypatch.setenv("SAMIGPT_CASES_DIR", str(folder))
+    case_store.reset_store(folder)
+    knowledge_file = folder / "knowledge.json"
+    monkeypatch.setenv("SAMIGPT_KNOWLEDGE_FILE", str(knowledge_file))
+    reset_knowledge(knowledge_file)
+    from src.hunter import HunterService, reset_hunter
+    from src.hunter.store import ConversationStore
+
+    reset_hunter(HunterService(ConversationStore(folder / "hunter")))
+    yield

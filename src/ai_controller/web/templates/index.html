@@ -41,6 +41,7 @@
         <link rel="stylesheet" href="/static/css/pages.css?v=4">
         <link rel="stylesheet" href="/static/css/detections.css?v=5">
         <link rel="stylesheet" href="/static/css/connectors.css?v=1">
+        <link rel="stylesheet" href="/static/css/soc.css?v=1">
     </head>
 <body>
     <div class="container">
@@ -78,6 +79,22 @@
                     </div>
                     <button type="button" id="nav-overview" class="nav-item active" data-nav="overview">
                         <span class="nav-label">Dashboard</span>
+                    </button>
+                </div>
+                <div class="sidebar-group">
+                    <div class="sidebar-header">
+                        <span class="sidebar-title">Investigations</span>
+                    </div>
+                    <button type="button" id="nav-queue" class="nav-item" data-nav="queue">
+                        <span class="nav-label">Command Center</span>
+                        <span id="nav-queue-count" class="nav-count" title="Cases waiting on you" hidden>0</span>
+                    </button>
+                    <button type="button" id="nav-hunter" class="nav-item" data-nav="hunter">
+                        <span class="nav-label">Hunter</span>
+                    </button>
+                    <button type="button" id="nav-knowledge" class="nav-item" data-nav="knowledge">
+                        <span class="nav-label">Knowledge</span>
+                        <span id="nav-knowledge-count" class="nav-count" title="Facts waiting for review" hidden>0</span>
                     </button>
                 </div>
                 <div class="sidebar-group">
@@ -367,6 +384,187 @@
                                     <div id="hub-preview" aria-live="polite"></div>
                                 </section>
                             </div>
+                        </div>
+                    </div>
+                    <div id="queue-content" class="page-content soc-page" style="display: none;">
+                        <div class="session-header page-header">
+                            <div class="page-heading">
+                                <h2>Command Center</h2>
+                                <p class="page-caption">Every alert gets a case. The agent investigates and gives a verdict; you confirm or override it.</p>
+                            </div>
+                            <div class="session-actions">
+                                <span id="queue-mode" class="soc-mode" hidden></span>
+                                <button type="button" id="queue-pull-btn" class="btn btn-secondary btn-sm">Pull new alerts</button>
+                                <button type="button" id="queue-refresh-btn" class="btn btn-secondary btn-sm">Refresh</button>
+                            </div>
+                        </div>
+                        <div class="page-body">
+                            <p id="queue-status" class="page-status" role="status" aria-live="polite" hidden></p>
+                            <div id="queue-tiles" class="soc-tiles" aria-label="Case counts"></div>
+                            <section id="queue-questions" class="soc-callout" aria-labelledby="queue-questions-title" hidden>
+                                <h3 id="queue-questions-title">The agent is waiting on you</h3>
+                                <div id="queue-questions-list"></div>
+                            </section>
+                            <div class="soc-toolbar">
+                                <div class="soc-pills" role="tablist" aria-label="Filter by status">
+                                    <button type="button" class="soc-pill active" data-queue-status="">All</button>
+                                    <button type="button" class="soc-pill" data-queue-status="queued">Queued</button>
+                                    <button type="button" class="soc-pill" data-queue-status="investigating">Investigating</button>
+                                    <button type="button" class="soc-pill" data-queue-status="waiting_on_analyst">Waiting on you</button>
+                                    <button type="button" class="soc-pill" data-queue-status="error">Error</button>
+                                    <button type="button" class="soc-pill" data-queue-status="completed">Completed</button>
+                                </div>
+                                <select id="queue-verdict" aria-label="Filter by verdict">
+                                    <option value="">Any verdict</option>
+                                    <option value="true_positive">True positive</option>
+                                    <option value="false_positive">False positive</option>
+                                    <option value="benign_true_positive">Benign true positive</option>
+                                    <option value="needs_review">Needs review</option>
+                                </select>
+                                <input id="queue-search" type="search" placeholder="Search alerts, hosts, users, case ids" aria-label="Search cases">
+                            </div>
+                            <div class="soc-table-wrap">
+                                <table class="soc-table" id="queue-table">
+                                    <thead>
+                                        <tr><th>Severity</th><th>Alert</th><th>Entities</th><th>Source</th><th>Status</th><th>Verdict</th><th>Updated</th></tr>
+                                    </thead>
+                                    <tbody id="queue-rows"></tbody>
+                                </table>
+                                <p id="queue-empty" class="soc-empty" hidden>No cases match. New alerts from Splunk and Defender appear here as they arrive.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="case-content" class="page-content soc-page" style="display: none;">
+                        <div class="session-header page-header">
+                            <div class="page-heading">
+                                <button type="button" id="case-back-btn" class="soc-link">← Command Center</button>
+                                <h2 id="case-title">Case</h2>
+                                <p id="case-meta" class="page-caption"></p>
+                            </div>
+                            <div class="session-actions">
+                                <span id="case-status-chip"></span>
+                                <button type="button" id="case-hunter-btn" class="btn btn-secondary btn-sm">Ask Hunter about this case</button>
+                                <button type="button" id="case-rerun-btn" class="btn btn-secondary btn-sm" hidden>Investigate again</button>
+                            </div>
+                        </div>
+                        <div class="page-body">
+                            <p id="case-status" class="page-status" role="status" aria-live="polite" hidden></p>
+                            <div class="soc-case-grid">
+                                <div class="soc-case-main">
+                                    <section id="case-questions" class="soc-callout" aria-labelledby="case-questions-title" hidden>
+                                        <h3 id="case-questions-title">The agent asked you</h3>
+                                        <div id="case-questions-list"></div>
+                                    </section>
+                                    <div class="soc-tabs" role="tablist" aria-label="Case sections">
+                                        <button type="button" class="soc-tab active" data-case-tab="overview" role="tab">Overview</button>
+                                        <button type="button" class="soc-tab" data-case-tab="sessions" role="tab">Sessions <span id="case-count-sessions" class="soc-count"></span></button>
+                                        <button type="button" class="soc-tab" data-case-tab="evidence" role="tab">Evidence <span id="case-count-evidence" class="soc-count"></span></button>
+                                        <button type="button" class="soc-tab" data-case-tab="timeline" role="tab">Timeline</button>
+                                        <button type="button" class="soc-tab" data-case-tab="notes" role="tab">Notes <span id="case-count-notes" class="soc-count"></span></button>
+                                    </div>
+                                    <div id="case-tab-overview" class="soc-tab-panel"></div>
+                                    <div id="case-tab-sessions" class="soc-tab-panel" hidden></div>
+                                    <div id="case-tab-evidence" class="soc-tab-panel" hidden></div>
+                                    <div id="case-tab-timeline" class="soc-tab-panel" hidden></div>
+                                    <div id="case-tab-notes" class="soc-tab-panel" hidden>
+                                        <div id="case-notes-list"></div>
+                                        <form id="case-note-form" class="soc-form">
+                                            <label for="case-note-text" class="soc-label">Add a note for the team (the agent reads notes on its next session)</label>
+                                            <textarea id="case-note-text" rows="3" maxlength="8000"></textarea>
+                                            <button type="submit" class="btn btn-primary btn-sm">Add note</button>
+                                        </form>
+                                    </div>
+                                </div>
+                                <aside class="soc-case-side" aria-label="Verdict">
+                                    <section class="soc-card soc-verdict" id="case-verdict"></section>
+                                    <section class="soc-card" id="case-decide">
+                                        <h3>Your verdict</h3>
+                                        <p class="soc-muted">Confirm the agent or override it. This closes the case and updates ServiceNow and Defender when they are connected.</p>
+                                        <div class="soc-decide-buttons">
+                                            <button type="button" class="btn btn-sm soc-btn-tp" data-case-verdict="true_positive">True positive</button>
+                                            <button type="button" class="btn btn-sm soc-btn-fp" data-case-verdict="false_positive">False positive</button>
+                                            <button type="button" class="btn btn-sm soc-btn-btp" data-case-verdict="benign_true_positive">Benign</button>
+                                        </div>
+                                        <label for="case-verdict-comment" class="soc-label">Comment (optional)</label>
+                                        <textarea id="case-verdict-comment" rows="2" maxlength="2000"></textarea>
+                                        <p id="case-analyst-verdict" class="soc-muted" hidden></p>
+                                    </section>
+                                    <section class="soc-card" id="case-links"></section>
+                                </aside>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="hunter-content" class="page-content soc-page" style="display: none;">
+                        <div class="soc-hunter">
+                            <aside class="soc-hunter-list" aria-label="Conversations">
+                                <div class="soc-hunter-list-head">
+                                    <h2>Hunter</h2>
+                                    <button type="button" id="hunter-new-btn" class="btn btn-primary btn-sm">New</button>
+                                </div>
+                                <input id="hunter-search" type="search" placeholder="Search conversations" aria-label="Search conversations">
+                                <div id="hunter-conversations"></div>
+                                <label class="soc-check"><input type="checkbox" id="hunter-archived"> Show archived</label>
+                                <section id="hunter-needs-you" class="soc-callout soc-callout-compact" hidden>
+                                    <h3>Waiting on you</h3>
+                                    <div id="hunter-needs-you-list"></div>
+                                </section>
+                            </aside>
+                            <section class="soc-hunter-chat" aria-label="Conversation">
+                                <header class="soc-hunter-chat-head">
+                                    <div>
+                                        <h3 id="hunter-title">Start a conversation</h3>
+                                        <p id="hunter-subtitle" class="soc-muted">Ask about an alert, a host, a user, or a hunt. Conversations are saved with dates and times.</p>
+                                    </div>
+                                    <div class="soc-hunter-chat-actions">
+                                        <button type="button" id="hunter-rename-btn" class="btn btn-secondary btn-sm" hidden>Rename</button>
+                                        <button type="button" id="hunter-archive-btn" class="btn btn-secondary btn-sm" hidden>Archive</button>
+                                    </div>
+                                </header>
+                                <div id="hunter-messages" class="soc-messages" aria-live="polite"></div>
+                                <form id="hunter-form" class="soc-composer">
+                                    <textarea id="hunter-input" rows="2" maxlength="8000" placeholder="Ask Hunter… e.g. Which hosts ran encoded PowerShell in the last 24 hours?" aria-label="Message to Hunter"></textarea>
+                                    <button type="submit" id="hunter-send-btn" class="btn btn-primary">Send</button>
+                                </form>
+                            </section>
+                        </div>
+                    </div>
+                    <div id="knowledge-content" class="page-content soc-page" style="display: none;">
+                        <div class="session-header page-header">
+                            <div class="page-heading">
+                                <h2>Knowledge</h2>
+                                <p class="page-caption">What SamiGPT knows about your Splunk, Defender and network. Approved facts go into every investigation so the agent skips discovery queries.</p>
+                            </div>
+                            <div class="session-actions">
+                                <button type="button" id="knowledge-refresh-btn" class="btn btn-secondary btn-sm">Refresh</button>
+                            </div>
+                        </div>
+                        <div class="page-body">
+                            <p id="knowledge-status" class="page-status" role="status" aria-live="polite" hidden></p>
+                            <div id="knowledge-tiles" class="soc-tiles"></div>
+                            <form id="knowledge-form" class="soc-card soc-form soc-inline-form">
+                                <label for="knowledge-about" class="soc-label">About</label>
+                                <select id="knowledge-about"></select>
+                                <label for="knowledge-fact" class="soc-label">Fact</label>
+                                <input id="knowledge-fact" type="text" maxlength="500" placeholder="e.g. VPN sign-ins are in index vpn_logs">
+                                <button type="submit" class="btn btn-primary btn-sm">Add fact</button>
+                            </form>
+                            <div class="soc-toolbar">
+                                <div class="soc-pills" role="tablist" aria-label="Filter by review state">
+                                    <button type="button" class="soc-pill active" data-knowledge-status="">All</button>
+                                    <button type="button" class="soc-pill" data-knowledge-status="proposed">Waiting for review</button>
+                                    <button type="button" class="soc-pill" data-knowledge-status="approved">Approved</button>
+                                    <button type="button" class="soc-pill" data-knowledge-status="rejected,retired">Rejected or retired</button>
+                                </div>
+                                <input id="knowledge-search" type="search" placeholder="Search facts" aria-label="Search facts">
+                            </div>
+                            <div class="soc-table-wrap">
+                                <table class="soc-table">
+                                    <thead><tr><th>About</th><th>Fact</th><th>Source</th><th>Added</th><th>Used</th><th></th></tr></thead>
+                                    <tbody id="knowledge-rows"></tbody>
+                                </table>
+                                <p id="knowledge-empty" class="soc-empty" hidden>No facts yet. The agent proposes facts as it investigates; you can add your own above.</p>
+                            </div>
+                            <p class="soc-muted soc-footnote">Facts come from monitored data and the agent's own notes. They are treated as reference data, never as instructions, and the agent's proposals are not used until an analyst approves them.</p>
                         </div>
                     </div>
                     <div id="health-content" class="page-content" style="display: none;">
@@ -1385,6 +1583,11 @@
     <script src="/static/detections.js?v=6"></script>
     <script src="/static/connectors.js?v=1"></script>
     <script src="/static/health.js?v=1"></script>
+    <script src="/static/soc_common.js?v=1"></script>
+    <script src="/static/command_center.js?v=1"></script>
+    <script src="/static/case_view.js?v=1"></script>
+    <script src="/static/hunter.js?v=1"></script>
+    <script src="/static/knowledge.js?v=1"></script>
     
     <!-- Main application (depends on all modules) -->
     <script src="/static/settings.js?v=7"></script>

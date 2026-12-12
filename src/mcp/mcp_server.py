@@ -238,8 +238,10 @@ class SamiGPTMCPServer:
         from ..core.skill_vector import allowed_tool_names
         from .cluster_context import get_elastic_cluster_id
 
+        from ..core.response_policy import apply_to_tool_defs
+
         allowed = set(allowed_tool_names(self.tools.keys(), skill_vector_for_cluster(get_elastic_cluster_id())))
-        return {name: definition for name, definition in self.tools.items() if name in allowed}
+        return apply_to_tool_defs({name: definition for name, definition in self.tools.items() if name in allowed})
 
     def replace_siem_clients(
         self,
@@ -318,6 +320,15 @@ class SamiGPTMCPServer:
         self._register_capability_tools()
         # Tools from upstream MCP servers (Splunk MCP Server, ...)
         self._register_upstream_tools()
+
+        self._register_case_workflow_tools()
+
+    def _register_case_workflow_tools(self) -> None:
+        """Tools the agent uses to record evidence, ask the analyst and submit a verdict."""
+        from . import case_tools, knowledge_tools
+
+        case_tools.register(self)
+        knowledge_tools.register(self)
 
     def _register_upstream_tools(self) -> None:
         from . import upstream_tools
@@ -3651,6 +3662,14 @@ To be populated during investigation.
                 -32601,
                 f"Tool not found: {tool_name}",
             )
+
+        from ..core.response_policy import VERDICT_ONLY_MESSAGE, is_response_tool, verdict_only
+
+        if verdict_only() and is_response_tool(tool_name):
+            self._mcp_logger.warning(
+                "RESPONSE [id=%s] tool=%s refused: verdict-only mode", request_id, tool_name
+            )
+            return self._create_error_response(request_id, -32601, VERDICT_ONLY_MESSAGE)
 
         if tool_name not in self._tools_for_current_cluster():
             self._mcp_logger.warning(

@@ -7,6 +7,7 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 from ...core.logging import get_logger
+from ...core.response_policy import check_action
 from .actions import get_handler
 from .catalog import (
     get_action_spec,
@@ -443,6 +444,7 @@ class ApprovalQueue:
         spec = get_action_spec(action_type)
         if spec is None:
             raise ValueError(f"Unknown action type {action_type!r}")
+        check_action(action_type)
         payload = dict(payload or {})
         missing = [name for name in spec.required_fields if not payload.get(name)]
         if missing:
@@ -1144,6 +1146,7 @@ class ApprovalQueue:
         spec = get_action_spec(request.action_type)
         if spec and spec.asks_question:
             raise ValueError("This request needs a yes/no answer, not a generic approve")
+        check_action(request.action_type)
         request.decision = Decision(action="approve", actor=actor, comment=comment)
         request.updated_at = datetime.now()
         return self._execute(request)

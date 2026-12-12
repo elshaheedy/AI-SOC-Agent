@@ -72,7 +72,30 @@ TEMPLATES: List[Dict[str, Any]] = [
                   "command": "npx", "args": ["-y", "some-mcp-server"], "env": {}, "read_only_tools": []},
     },
     {
+        "template": "microsoft_defender",
+        "label": "Microsoft Defender XDR",
+        "help": "An Entra ID app registration with application permissions SecurityAlert.Read.All and "
+                "ThreatHunting.Read.All (admin consent). Add SecurityAlert.ReadWrite.All and set write_back "
+                "to send analyst verdicts back as Defender classifications.",
+        "entry": {"id": "defender", "kind": "siem", "vendor": "microsoft_defender",
+                  "tenant_id": "00000000-0000-0000-0000-000000000000",
+                  "auth": {"client_id": "env:DEFENDER_CLIENT_ID", "client_secret": "env:DEFENDER_CLIENT_SECRET"},
+                  "service_sources": [], "write_back": False, "intake": True, "timeout_seconds": 30},
+    },
+    {
+        "template": "servicenow",
+        "label": "ServiceNow",
+        "help": "Opens a ticket for each true positive and adds the analyst's final verdict as a work note. "
+                "Use table sn_si_incident (Security Incident Response) or incident. The integration user "
+                "needs create and write on that table.",
+        "entry": {"id": "servicenow", "kind": "itsm", "vendor": "servicenow",
+                  "instance_url": "https://yourcompany.service-now.com", "table": "sn_si_incident",
+                  "auth": {"username": "samigpt.integration", "password": "env:SERVICENOW_PASSWORD"},
+                  "assignment_group": "", "create_on": "agent_true_positive", "resolve_on_false_positive": False},
+    },
+    {
         "template": "elastic",
+        "hidden": True,  # still supported; not offered while the focus is Splunk and Defender
         "label": "Elastic Security",
         "help": "Elasticsearch URL (9200) and an API key that can read .alerts-security.*",
         "entry": {"id": "elastic-prod", "kind": "siem", "vendor": "elastic",
@@ -160,6 +183,14 @@ def run_connector_test(entry: Dict[str, Any]) -> Dict[str, Any]:
                 _test_health(_build_splunk(entry), result)
             elif kind == "siem" and vendor == "elastic":
                 _test_health(_build_elastic(entry), result)
+            elif kind == "siem" and vendor == "microsoft_defender":
+                from ...integrations.siem.microsoft_defender import DefenderXDRClient
+
+                _test_health(DefenderXDRClient.from_settings(entry), result)
+            elif kind == "itsm" and vendor == "servicenow":
+                from ...integrations.itsm.servicenow import ServiceNowClient
+
+                _test_health(ServiceNowClient.from_settings(entry), result)
             else:
                 result["steps"].append(_step("supported connector", False, f"No test for {kind}/{vendor} yet"))
     except Exception as exc:  # report, never 500
@@ -272,7 +303,7 @@ async def list_connectors():
 
 @router.get("/api/connectors/templates")
 async def connector_templates():
-    return {"success": True, "templates": TEMPLATES}
+    return {"success": True, "templates": [t for t in TEMPLATES if not t.get("hidden")]}
 
 
 @router.post("/api/connectors/test")

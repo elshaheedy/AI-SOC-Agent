@@ -159,8 +159,11 @@ def test_mcp_lists_elk_skills_when_siem_enabled(monkeypatch):
     response = client.get("/tools", headers=AUTH)
     assert response.status_code == 200
     names = {tool["name"] for tool in response.json().get("tools") or []}
-    assert set(SIEM_SKILLS) <= names
-    assert "isolate_endpoint" in names
+    from src.core.response_policy import RESPONSE_TOOLS
+
+    assert set(SIEM_SKILLS) - RESPONSE_TOOLS <= names
+    # Verdict-only is the default: response tools are hidden from the model.
+    assert "isolate_endpoint" not in names
     assert "create_case" not in names
     assert "list_rules" not in names
 

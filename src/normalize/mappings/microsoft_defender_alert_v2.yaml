@@ -1,0 +1,58 @@
+# Microsoft Defender XDR alerts from Microsoft Graph security API
+# (GET /v1.0/security/alerts_v2): Defender for Endpoint, Identity, Office 365,
+# Cloud Apps, Entra ID Protection and Sentinel alerts in one shape.
+id: microsoft_defender_alert_v2
+vendor: microsoft
+source: defender_xdr
+priority: 90
+detect:
+  any_of: [detectorId, providerAlertId, alertWebUrl]
+  all_of: [serviceSource]
+fields:
+  id: [id, providerAlertId]
+  time:
+    paths: [createdDateTime, firstActivityDateTime, lastUpdateDateTime]
+    transform: to_datetime
+  title: [title, threatDisplayName]
+  description: [description]
+  severity:
+    paths: [severity]
+    transform: severity
+  status:
+    paths: [status]
+    transform: status
+  rule.id: [detectorId, providerAlertId]
+  rule.name: [title]
+  rule.description: [description]
+  mitre.technique_id:
+    paths: [mitreTechniques]
+    transform: mitre_id
+  mitre.tactic: [category]
+entities:
+  host:
+    - {path: evidence.deviceDnsName, role: host}
+    - {path: evidence.hostName, role: host}
+  ip:
+    - {path: evidence.ipAddress, role: src}
+    - {path: evidence.senderIp, role: src}
+    - {path: evidence.ipInterfaces, role: host}
+  user:
+    - {path: evidence.userAccount.userPrincipalName, role: actor}
+    - {path: evidence.userAccount.accountName, role: actor}
+  process:
+    - {path: evidence.imageFile.fileName, role: process}
+  hash:
+    - evidence.imageFile.sha256
+    - evidence.fileDetails.sha256
+    - evidence.imageFile.sha1
+    - evidence.fileDetails.sha1
+  file:
+    - evidence.fileDetails.filePath
+    - evidence.fileDetails.fileName
+  url: [evidence.url]
+  email:
+    - {path: evidence.primaryAddress, role: target}
+    - {path: evidence.recipientEmailAddress, role: target}
+    - {path: evidence.p1Sender.emailAddress, role: actor}
+  domain: [evidence.domainName]
+text_fields: [description, recommendedActions]

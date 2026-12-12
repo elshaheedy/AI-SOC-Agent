@@ -42,6 +42,10 @@ class AIController {
         this.detectionsManager = new DetectionsManager(this);
         this.connectorsManager = new ConnectorsManager(this);
         this.healthManager = new HealthManager(this);
+        this.commandCenter = new CommandCenterManager(this);
+        this.caseView = new CaseViewManager(this);
+        this.hunterManager = new HunterManager(this);
+        this.knowledgeManager = new KnowledgeManager(this);
         
         this.init();
     }
@@ -59,6 +63,8 @@ class AIController {
         this.loadSessions('manual');
         this.loadAutoruns();
         this.requestsManager.load();
+        this.refreshInvestigationBadges();
+        this.badgeInterval = setInterval(() => this.refreshInvestigationBadges(), 30000);
 
         // Poll for updates every 3 seconds to keep chats live without
         // interfering with non-chat views like Settings.
@@ -609,7 +615,7 @@ class AIController {
     }
     
     setActiveSection(section) {
-        const known = ['overview', 'sessions', 'autoruns', 'cost', 'requests', 'settings', 'mcp', 'library', 'audit', 'reports', 'operators', 'detections', 'connectors', 'health'];
+        const known = ['overview', 'sessions', 'autoruns', 'cost', 'requests', 'settings', 'mcp', 'library', 'audit', 'reports', 'operators', 'detections', 'connectors', 'health', 'queue', 'case', 'hunter', 'knowledge'];
         if (!known.includes(section)) {
             console.warn('[AIController] Unknown section:', section);
             return;
@@ -648,6 +654,10 @@ class AIController {
         const detectionsContent = document.getElementById('detections-content');
         const connectorsContent = document.getElementById('connectors-content');
         const healthContent = document.getElementById('health-content');
+        const queueContent = document.getElementById('queue-content');
+        const caseContent = document.getElementById('case-content');
+        const hunterContent = document.getElementById('hunter-content');
+        const knowledgeContent = document.getElementById('knowledge-content');
 
         if (section !== 'settings') {
             this.hideSettingsPages();
@@ -670,6 +680,11 @@ class AIController {
         show(detectionsContent, section === 'detections' ? 'flex' : 'none');
         show(connectorsContent, section === 'connectors' ? 'flex' : 'none');
         show(healthContent, section === 'health' ? 'flex' : 'none');
+        show(queueContent, section === 'queue' ? 'flex' : 'none');
+        show(caseContent, section === 'case' ? 'flex' : 'none');
+        show(hunterContent, section === 'hunter' ? 'flex' : 'none');
+        show(knowledgeContent, section === 'knowledge' ? 'flex' : 'none');
+        if (section !== 'case' && this.caseView) this.caseView.stop();
             show(mcpContent, section === 'mcp' ? 'flex' : 'none');
         show(sessionContent, 'none');
         show(noSessionMessage, 'none');
@@ -694,6 +709,12 @@ class AIController {
             if (this.connectorsManager) this.connectorsManager.load();
         } else if (section === 'health') {
             if (this.healthManager) this.healthManager.load();
+        } else if (section === 'queue') {
+            if (this.commandCenter) this.commandCenter.load();
+        } else if (section === 'hunter') {
+            if (this.hunterManager && !this._hunterOpening) this.hunterManager.load();
+        } else if (section === 'knowledge') {
+            if (this.knowledgeManager) this.knowledgeManager.load();
         } else if (section === 'detections') {
             if (this.detectionsManager) this.detectionsManager.show(this.activeDetectionsPage);
         } else if (section === 'cost') {
@@ -744,9 +765,31 @@ class AIController {
         }
     }
 
+    refreshInvestigationBadges() {
+        if (document.hidden) return;
+        this.commandCenter.refreshBadge();
+        this.knowledgeManager.refreshCount();
+    }
+
+    openCase(caseId) {
+        if (!caseId) return;
+        this.setActiveSection('case');
+        this.caseView.open(caseId);
+    }
+
+    async openHunterForCase(caseId) {
+        this._hunterOpening = true;
+        try {
+            this.setActiveSection('hunter');
+            await this.hunterManager.openForCase(caseId);
+        } finally {
+            this._hunterOpening = false;
+        }
+    }
+
     syncNav() {
         document.querySelectorAll('.nav-item[data-nav]').forEach((item) => {
-            let on = item.dataset.nav === this.activeSection;
+            let on = item.dataset.nav === this.activeSection || (item.dataset.nav === 'queue' && this.activeSection === 'case');
             if (on && item.dataset.settingsPage) {
                 on = item.dataset.settingsPage === this.activeSettingsPage;
             }
