@@ -259,6 +259,8 @@ class SamiGPTMCPServer:
         if self._default_siem or self._siem_clients:
             if "search_security_events" not in getattr(self, "tools", {}):
                 self._register_siem_tools()
+            if "siem_get_alerts" not in getattr(self, "tools", {}):
+                self._register_capability_tools()
 
     def health_snapshot(self) -> Dict[str, Any]:
         """Return a JSON-serializable health view for the HTTP / UI health check."""
@@ -312,6 +314,15 @@ class SamiGPTMCPServer:
         self._register_eng_tools()
         self._register_lab_detection_tools()
         self._register_approval_tools()
+        # Vendor-neutral SIEM tools (capability protocols)
+        self._register_capability_tools()
+
+    def _register_capability_tools(self) -> None:
+        if self._default_siem is None and not self._siem_clients:
+            return
+        from . import capability_tools
+
+        capability_tools.register(self)
 
     def _register_approval_tools(self) -> None:
         """File analyst-approval requests instead of executing irreversible work."""
@@ -3741,6 +3752,10 @@ To be populated during investigation.
         self._mcp_logger.debug(
             f"Executing tool: {tool_name} with args: {json.dumps(args)[:500]}"
         )
+
+        handler = (getattr(self, "_tool_handlers", None) or {}).get(tool_name)
+        if handler is not None:
+            return handler(args)
 
         if tool_name == "create_approval_request":
             from ..ai_controller.approval_queue.mcp_bridge import create_request_from_tool_args
