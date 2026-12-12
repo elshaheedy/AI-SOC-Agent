@@ -1,0 +1,135 @@
+/* Tab Styles - Tab container, tabs, and tab-related elements */
+
+/* Tabs Container */
+.tabs-container {
+    background: var(--color-elevated);
+    border-bottom: 1px solid var(--color-border);
+    overflow-x: auto;
+}
+
+.tabs-header {
+    display: flex;
+    padding: 0 20px;
+}
+
+.tab-group {
+    display: flex;
+    align-items: center;
+    margin-right: 20px;
+    padding: 8px 0;
+}
+
+.tab-group-label {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+    margin-right: 8px;
+    padding: 4px 8px;
+}
+
+.tab-subgroup {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    margin-right: 12px;
+}
+
+.tab-subgroup:last-child {
+    margin-right: 0;
+}
+
+.tab-subgroup-label {
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--color-text-muted);
+    margin: 0 6px 0 12px;
+    white-space: nowrap;
+}
+
+.tabs > .tab-subgroup-label:first-child {
+    margin-left: 0;
+}
+
+.tabs {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 2px;
+}
+
+.tab {
+    padding: 8px 16px;
+    background: var(--color-elevated);
+    color: var(--color-text-muted);
+    cursor: pointer;
+    border: none;
+    border-radius: var(--radius) var(--radius) 0 0;
+    font-size: 13px;
+    font-family: inherit;
+    letter-spacing: inherit;
+    white-space: nowrap;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.tab:hover {
+    background: var(--color-active);
+    color: var(--color-text);
+}
+
+.tab.active {
+    background: var(--color-app);
+    color: var(--color-text-strong);
+    border-bottom: 2px solid var(--color-accent);
+}
+
+.tab-badge {
+    background: var(--color-active);
+    color: var(--color-text);
+    padding: 2px 6px;
+    border-radius: 10px;
+    font-size: 10px;
+    font-weight: 600;
+}
+
+.tab.active .tab-badge {
+    background: var(--color-accent);
+    color: var(--color-text-inverse);
+}
+
+.tab-cluster {
+    font-size: 10px;
+    color: var(--color-success-text);
+    max-width: 120px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.cluster-pill {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 4px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--color-success-border);
+    background: var(--color-success-bg);
+    color: var(--color-success-text);
+    max-width: 220px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.tab-close {
+    margin-left: 4px;
+    padding: 2px 4px;
+    border-radius: 3px;
+}
+
+.tab-close:hover {
+    background: color-mix(in srgb, var(--color-text-strong) 10%, transparent);
+}

@@ -1,0 +1,30 @@
+/* Base Styles - Reset, body, and container styles */
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: var(--font);
+    letter-spacing: var(--font-tracking);
+    background: var(--color-app);
+    color: var(--color-text);
+    height: 100vh;
+    /* Allow the page to scroll vertically when content exceeds viewport height,
+       especially on smaller screens. Horizontal overflow remains hidden. */
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+
+.container {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+}
+
+:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+}

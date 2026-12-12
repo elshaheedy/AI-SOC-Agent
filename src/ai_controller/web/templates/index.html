@@ -1,0 +1,1304 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>SamiGPT AI Controller</title>
+        <script>
+            (function () {
+                var key = 'samigpt.appearance';
+                var mode = 'u';
+                try {
+                    var stored = JSON.parse(localStorage.getItem(key) || '{}');
+                    if (stored && ['u', 'ft', 'b', 'system'].indexOf(stored.mode) !== -1) {
+                        mode = stored.mode;
+                    }
+                } catch (e) {}
+                var theme = mode === 'system'
+                    ? (window.matchMedia('(prefers-color-scheme: light)').matches ? 'b' : 'u')
+                    : mode;
+                document.documentElement.setAttribute('data-theme', theme);
+                document.documentElement.setAttribute('data-appearance-mode', mode);
+            })();
+        </script>
+        <!-- CSS Files - Organized by purpose for easier maintenance -->
+        <link rel="stylesheet" href="/static/css/tokens.css?v=1">
+        <link rel="stylesheet" href="/static/css/base.css?v=3">
+        <link rel="stylesheet" href="/static/css/layout.css?v=11">
+        <link rel="stylesheet" href="/static/css/buttons.css?v=4">
+        <link rel="stylesheet" href="/static/css/tabs.css?v=4">
+    <link rel="stylesheet" href="/static/css/session_tabs.css?v=8">
+        <link rel="stylesheet" href="/static/css/status.css?v=3">
+        <link rel="stylesheet" href="/static/css/terminal.css?v=7">
+        <link rel="stylesheet" href="/static/css/autorun.css?v=6">
+        <link rel="stylesheet" href="/static/css/modal.css?v=5">
+        <link rel="stylesheet" href="/static/css/settings.css?v=19">
+        <link rel="stylesheet" href="/static/css/toast.css?v=2">
+        <link rel="stylesheet" href="/static/css/scrollbar.css?v=3">
+        <link rel="stylesheet" href="/static/css/requests.css?v=2">
+        <link rel="stylesheet" href="/static/css/cost.css?v=3">
+        <link rel="stylesheet" href="/static/css/overview.css?v=5">
+        <link rel="stylesheet" href="/static/css/pages.css?v=4">
+        <link rel="stylesheet" href="/static/css/detections.css?v=5">
+    </head>
+<body>
+    <div class="container">
+        <header>
+            <h1>SamiGPT – SOC AI Agents Orchestrator</h1>
+            <div class="header-actions">
+                <button id="new-session-btn" class="btn btn-primary" hidden>+ New Session</button>
+                <button id="new-autorun-btn" class="btn btn-primary" hidden>+ New Autorun</button>
+                <button id="settings-btn" class="btn btn-secondary">Settings</button>
+                <button id="mcp-btn" class="btn btn-secondary mcp-header-btn">
+                    MCP
+                    <span id="mcp-health-dot" class="health-dot health-unknown" title="MCP health unknown"></span>
+                </button>
+                <button id="logout-btn" class="btn btn-secondary">Sign out</button>
+            </div>
+        </header>
+
+        <div id="mcp-readiness-banner" class="readiness-banner" role="alert" aria-live="assertive" hidden>
+            <div class="readiness-banner-copy">
+                <strong id="mcp-readiness-title">AI tools are not connected</strong>
+                <span id="mcp-readiness-message">
+                    Connect the AI provider to MCP before starting an investigation.
+                </span>
+            </div>
+            <button type="button" id="mcp-readiness-action" class="btn btn-primary btn-sm">
+                Open connection setup
+            </button>
+        </div>
+
+        <div class="main-layout">
+            <aside class="sidebar">
+                <div class="sidebar-group">
+                    <div class="sidebar-header">
+                        <span class="sidebar-title">Overview</span>
+                    </div>
+                    <button type="button" id="nav-overview" class="nav-item active" data-nav="overview">
+                        <span class="nav-label">Dashboard</span>
+                    </button>
+                </div>
+                <div class="sidebar-group">
+                    <div class="sidebar-header">
+                        <span class="sidebar-title">Work</span>
+                    </div>
+                    <button type="button" id="nav-sessions" class="nav-item" data-nav="sessions">
+                        <span class="nav-label">Sessions</span>
+                    </button>
+                    <button type="button" id="nav-autoruns" class="nav-item" data-nav="autoruns">
+                        <span class="nav-label">Autoruns</span>
+                    </button>
+                    <button type="button" id="nav-requests" class="nav-item" data-nav="requests">
+                        <span class="nav-label">Requests</span>
+                        <span id="nav-requests-count" class="nav-count" hidden>0</span>
+                    </button>
+                </div>
+                <div class="sidebar-group">
+                    <div class="sidebar-header">
+                        <span class="sidebar-title">Detection as Code</span>
+                    </div>
+                    <button type="button" id="nav-alerts" class="nav-item" data-nav="detections" data-detections-page="alerts">
+                        <span class="nav-label">Alerts</span>
+                    </button>
+                    <button type="button" id="nav-rules" class="nav-item" data-nav="detections" data-detections-page="rules">
+                        <span class="nav-label">Rules</span>
+                    </button>
+                    <button type="button" id="nav-detection-review" class="nav-item" data-nav="detections" data-detections-page="review">
+                        <span class="nav-label">Review</span>
+                    </button>
+                </div>
+                <div class="sidebar-group">
+                    <div class="sidebar-header">
+                        <span class="sidebar-title">AI</span>
+                    </div>
+                    <button type="button" id="nav-llm" class="nav-item" data-nav="settings" data-settings-page="llm">
+                        <span class="nav-label">AI Provider</span>
+                    </button>
+                    <button type="button" id="nav-mcp" class="nav-item" data-nav="mcp">
+                        <span class="nav-label">MCP Server</span>
+                        <span id="nav-mcp-dot" class="health-dot health-unknown"></span>
+                    </button>
+                </div>
+                <div class="sidebar-group">
+                    <div class="sidebar-header">
+                        <span class="sidebar-title">Connections</span>
+                    </div>
+                    <button type="button" id="nav-integrations" class="nav-item" data-nav="settings" data-settings-page="integrations">
+                        <span class="nav-label">Integrations</span>
+                    </button>
+                </div>
+                <div class="sidebar-group">
+                    <div class="sidebar-header">
+                        <span class="sidebar-title">Insight</span>
+                    </div>
+                    <button type="button" id="nav-cost" class="nav-item" data-nav="cost">
+                        <span class="nav-label">Cost</span>
+                    </button>
+                    <button type="button" id="nav-audit" class="nav-item" data-nav="audit">
+                        <span class="nav-label">Audit</span>
+                    </button>
+                    <button type="button" id="nav-reports" class="nav-item" data-nav="reports">
+                        <span class="nav-label">Reports</span>
+                    </button>
+                </div>
+                <div class="sidebar-group">
+                    <div class="sidebar-header">
+                        <span class="sidebar-title">Library</span>
+                    </div>
+                    <button type="button" id="nav-runbooks" class="nav-item" data-nav="library" data-library-page="runbooks">
+                        <span class="nav-label">Runbooks</span>
+                    </button>
+                    <button type="button" id="nav-standards" class="nav-item" data-nav="library" data-library-page="standards">
+                        <span class="nav-label">Standards</span>
+                    </button>
+                    <button type="button" id="nav-documentation" class="nav-item" data-nav="library" data-library-page="documentation">
+                        <span class="nav-label">Documentation</span>
+                    </button>
+                </div>
+                <div class="sidebar-group">
+                    <div class="sidebar-header">
+                        <span class="sidebar-title">Preferences</span>
+                    </div>
+                    <button type="button" id="nav-general" class="nav-item" data-nav="settings" data-settings-page="general">
+                        <span class="nav-label">General</span>
+                    </button>
+                    <button type="button" id="nav-appearance" class="nav-item" data-nav="settings" data-settings-page="appearance">
+                        <span class="nav-label">Appearance</span>
+                    </button>
+                    <button type="button" id="nav-operators" class="nav-item" data-nav="operators">
+                        <span class="nav-label">Operators</span>
+                    </button>
+                    <a class="nav-item" id="nav-setup" href="/setup">
+                        <span class="nav-label">Setup</span>
+                    </a>
+                </div>
+            </aside>
+
+            <div class="main-panel">
+                <div class="tabs-container" id="tabs-container" style="display: none;">
+                    <div class="tabs-header">
+                        <div class="session-tab-bar" id="sessions-tab-group" role="tablist" aria-label="Sessions" style="display: none;">
+                            <div class="session-tab-pinned" id="session-tab-pinned"></div>
+                            <div class="session-tab-divider" id="session-tab-divider" hidden></div>
+                            <div class="session-tab-strip" id="sessions-tabs"></div>
+                            <button type="button" class="session-tab-new" id="session-tab-new" title="New session (Alt+N)" aria-label="New session">+</button>
+                            <button type="button" class="session-tab-overflow" id="session-tab-overflow" title="All sessions" aria-label="All sessions" aria-haspopup="menu">…</button>
+                        </div>
+                        <div class="session-tab-bar" id="autoruns-tab-group" role="tablist" aria-label="Autoruns" style="display: none;">
+                            <div class="session-tab-pinned" id="autorun-tab-pinned"></div>
+                            <div class="session-tab-divider" id="autorun-tab-divider" hidden></div>
+                            <div class="session-tab-strip" id="autoruns-tabs"></div>
+                            <button type="button" class="session-tab-new" id="autorun-tab-new" title="New autorun (Alt+N)" aria-label="New autorun">+</button>
+                            <button type="button" class="session-tab-overflow" id="autorun-tab-overflow" title="All autoruns" aria-label="All autoruns" aria-haspopup="menu">…</button>
+                        </div>
+                        <div class="tab-group" id="cost-tab-group" style="display: none;">
+                            <span class="tab-group-label">Cost</span>
+                            <div class="tabs" id="cost-tabs">
+                                <button class="tab active" type="button" data-cost-page="overview">Overview</button>
+                                <button class="tab" type="button" data-cost-page="sessions">Sessions</button>
+                                <button class="tab" type="button" data-cost-page="models">Models</button>
+                                <button class="tab" type="button" data-cost-page="calls">Calls</button>
+                                <button class="tab" type="button" data-cost-page="rates">Rates</button>
+                            </div>
+                        </div>
+                        <div class="tab-group" id="requests-tab-group" style="display: none;">
+                            <span class="tab-group-label">Requests</span>
+                            <div class="tabs" id="requests-tabs">
+                                <button class="tab active" type="button" id="requests-tab" data-request-queue="closures">Closures</button>
+                                <button class="tab" type="button" data-request-queue="alert_notes">Alert notes</button>
+                                <button class="tab" type="button" data-request-queue="questions">Questions</button>
+                                <button class="tab" type="button" data-request-queue="response">Response</button>
+                                <button class="tab" type="button" data-request-queue="fine_tune">Fine-tune</button>
+                                <button class="tab" type="button" data-request-queue="visibility">Visibility</button>
+                                <button class="tab" type="button" data-request-queue="runbooks">Runbooks</button>
+                                <button class="tab" type="button" data-request-queue="all">All</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="content-area">
+                    <div id="overview-content" class="overview-content">
+                        <div class="session-header">
+                            <h2>Dashboard</h2>
+                            <div class="overview-actions">
+                                <button type="button" id="overview-review" class="btn btn-secondary btn-sm">Review requests</button>
+                                <button type="button" id="overview-new-session" class="btn btn-secondary btn-sm">New session</button>
+                                <button type="button" id="overview-cost" class="btn btn-secondary btn-sm">Cost</button>
+                                <div class="session-actions" id="overview-range" role="group" aria-label="Time range">
+                                    <button type="button" class="btn btn-secondary btn-sm" data-overview-range="7d" aria-pressed="false">7 days</button>
+                                    <button type="button" class="btn btn-primary btn-sm" data-overview-range="30d" aria-pressed="true">30 days</button>
+                                    <button type="button" class="btn btn-secondary btn-sm" data-overview-range="all" aria-pressed="false">All</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="overview-body">
+                            <p class="overview-caption" id="overview-range-note">Open work ignores this range. Every other chart uses it.</p>
+                            <div id="overview-status" class="overview-status" role="status" hidden></div>
+                            <div class="overview-charts" id="overview-charts">
+                                <section class="overview-section overview-span" aria-labelledby="overview-waiting-title">
+                                    <h3 id="overview-waiting-title">What is open right now</h3>
+                                    <div id="overview-waiting"></div>
+                                </section>
+                                <section class="overview-section overview-span" aria-labelledby="overview-activity-title">
+                                    <h3 id="overview-activity-title">What was filed and settled</h3>
+                                    <div id="overview-activity"></div>
+                                </section>
+                                <section class="overview-section" aria-labelledby="overview-decisions-title">
+                                    <h3 id="overview-decisions-title">How closed alerts were decided</h3>
+                                    <div id="overview-decisions"></div>
+                                </section>
+                                <section class="overview-section" aria-labelledby="overview-outcomes-title">
+                                    <h3 id="overview-outcomes-title">How the queue was resolved</h3>
+                                    <div id="overview-outcomes"></div>
+                                </section>
+                                <section class="overview-section" aria-labelledby="overview-detection-title">
+                                    <h3 id="overview-detection-title">What detection work was filed</h3>
+                                    <div id="overview-detection"></div>
+                                </section>
+                                <section class="overview-section" aria-labelledby="overview-response-title">
+                                    <h3 id="overview-response-title">What response actually ran</h3>
+                                    <div id="overview-response"></div>
+                                </section>
+                                <section class="overview-section" aria-labelledby="overview-work-title">
+                                    <h3 id="overview-work-title">What the model cost</h3>
+                                    <div id="overview-work"></div>
+                                </section>
+                                <section class="overview-section" aria-labelledby="overview-recent-title">
+                                    <h3 id="overview-recent-title">Recent</h3>
+                                    <div class="overview-recent" id="overview-recent"></div>
+                                </section>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="library-content" class="library-content" style="display: none;">
+                        <div class="session-header">
+                            <h2 id="library-title">Runbooks</h2>
+                            <input id="library-search" class="page-filter" type="search" placeholder="Search runbooks" aria-label="Search runbooks" hidden>
+                        </div>
+                        <div class="library-layout">
+                            <nav id="library-list" class="library-list" aria-label="Documents"></nav>
+                            <article id="library-doc" class="library-doc markdown-content"></article>
+                        </div>
+                    </div>
+                    <div id="reports-content" class="page-content" style="display: none;">
+                        <div class="session-header page-header">
+                            <div class="page-heading">
+                                <h2>Reports</h2>
+                                <p class="page-caption">Finished investigation write-ups.</p>
+                            </div>
+                            <input id="reports-search" class="page-filter" type="search" placeholder="Search write-ups" aria-label="Search write-ups" hidden>
+                        </div>
+                        <div class="page-body" id="reports-body">
+                            <p id="reports-status" class="page-status" role="status" hidden></p>
+                            <div id="reports-empty" class="empty-state page-empty" hidden>
+                                <div class="empty-state-body">
+                                    <h2>No finished write-ups yet</h2>
+                                    <p>When a session finishes an investigation, the reply is collected here.</p>
+                                    <button type="button" id="reports-open-sessions" class="btn btn-primary">Open sessions</button>
+                                </div>
+                            </div>
+                            <div id="reports-layout" class="library-layout page-split" hidden>
+                                <nav id="reports-list" class="library-list" aria-label="Write-ups"></nav>
+                                <div class="report-read">
+                                    <div class="report-read-head">
+                                        <div class="page-heading">
+                                            <h3 id="reports-read-title">Report</h3>
+                                            <p id="reports-read-command" class="page-caption"></p>
+                                            <p class="page-caption"><time id="reports-read-time"></time> · <span id="reports-read-status"></span></p>
+                                        </div>
+                                        <button type="button" id="reports-open-session" class="btn btn-secondary btn-sm">Open session</button>
+                                    </div>
+                                    <article id="reports-doc" class="library-doc markdown-content"></article>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="audit-content" class="page-content" style="display: none;">
+                        <div class="session-header page-header">
+                            <div class="page-heading">
+                                <h2>Audit</h2>
+                                <p id="audit-caption" class="page-caption">Sign-ins, chats, and decisions. Sign-in history starts with this console.</p>
+                            </div>
+                        </div>
+                        <div class="page-body" id="audit-body">
+                            <p id="audit-status" class="page-status" role="status" hidden></p>
+                            <div class="page-toolbar">
+                                <div id="audit-segments" class="page-segments" role="group" aria-label="Audit kinds"></div>
+                                <input id="audit-filter" class="page-filter" type="search" placeholder="Filter this list" aria-label="Filter this list">
+                            </div>
+                            <div id="audit-table"></div>
+                        </div>
+                    </div>
+                    <div id="operators-content" class="page-content" style="display: none;">
+                        <div class="session-header page-header">
+                            <div class="page-heading">
+                                <h2>Operators</h2>
+                                <p class="page-caption">Who can sign in, and what they may approve.</p>
+                            </div>
+                        </div>
+                        <div class="page-body settings-grid" id="operators-body">
+                            <p id="operators-status" class="page-status settings-span" role="status" hidden></p>
+                            <section class="settings-card">
+                                <h3>Sign-in</h3>
+                                <p id="operator-identity" class="operator-identity">Signed in as —.</p>
+                                <form id="operator-form">
+                                    <div class="settings-field settings-field-wide">
+                                        <label for="operator-current">Current password</label>
+                                        <input id="operator-current" type="password" autocomplete="current-password">
+                                        <p id="operator-current-error" class="page-field-error" hidden></p>
+                                    </div>
+                                    <div class="settings-field">
+                                        <label for="operator-username">New username</label>
+                                        <input id="operator-username" type="text" autocomplete="username">
+                                        <p id="operator-username-error" class="page-field-error" hidden></p>
+                                    </div>
+                                    <div class="settings-field">
+                                        <label for="operator-new">New password</label>
+                                        <input id="operator-new" type="password" autocomplete="new-password">
+                                        <p id="operator-new-error" class="page-field-error" hidden></p>
+                                    </div>
+                                    <div class="settings-field settings-field-wide">
+                                        <label for="operator-confirm">Confirm password</label>
+                                        <input id="operator-confirm" type="password" autocomplete="new-password">
+                                        <p id="operator-confirm-error" class="page-field-error" hidden></p>
+                                    </div>
+                                    <div class="settings-actions settings-field-wide">
+                                        <button type="submit" id="operator-save" class="btn btn-primary" disabled>Save</button>
+                                    </div>
+                                </form>
+                            </section>
+                            <section class="settings-card">
+                                <h3>What this operator may approve</h3>
+                                <div id="operator-groups"></div>
+                            </section>
+                        </div>
+                    </div>
+                    <div id="no-session-message" class="empty-state" style="display: none;">
+                        <div class="empty-state-body">
+                            <h2>Start an investigation</h2>
+                            <p>Create a session and ask the agent about an alert, hash, host, or case. It uses MCP tools against your SIEM, cases, NetBox inventory, and threat intel.</p>
+                            <button type="button" id="empty-new-session-btn" class="btn btn-primary">New Session</button>
+                        </div>
+                    </div>
+                    <div id="autorun-empty-message" class="empty-state" style="display: none;">
+                        <div class="empty-state-body">
+                            <h2>Schedule an agent</h2>
+                            <p>Autoruns run the same LLM on a timer. Add a condition if the job should skip when there is nothing to investigate.</p>
+                            <button type="button" id="empty-new-autorun-btn" class="btn btn-primary">New Autorun</button>
+                        </div>
+                    </div>
+                    <div id="session-content" class="session-content" style="display: none;">
+                        <div class="session-header">
+                            <h2 id="session-title">Session</h2>
+                            <div class="session-actions">
+                                <span id="session-status" class="status-badge">Pending</span>
+                                <span id="session-cluster" class="cluster-pill" hidden></span>
+                                <button id="stop-session-btn" class="btn btn-danger btn-sm">Stop</button>
+                            </div>
+                        </div>
+                        <div class="terminal-container">
+                            <div class="terminal" id="terminal"></div>
+                            <div class="command-input-container">
+                                <input type="text" id="command-input" class="command-input" placeholder="Ask about an alert, hash, host, or case…">
+                                <button id="execute-btn" class="btn btn-primary btn-sm">Execute</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="settings-llm-content" class="settings-content" data-settings-page-content="llm" style="display: none;">
+                        <div class="session-header">
+                            <div class="page-heading">
+                                <h2>AI Provider</h2>
+                                <p class="page-caption">Backend for session and autorun prompts. OpenAI-compatible providers can call MCP tools when the server is running.</p>
+                            </div>
+                            <div class="session-actions">
+                                <button id="llm-test-btn" class="btn btn-secondary btn-sm">Test provider</button>
+                                <button id="llm-test-model-btn" class="btn btn-secondary btn-sm">Test model</button>
+                                <button id="llm-save-btn" class="btn btn-primary btn-sm">Save</button>
+                            </div>
+                        </div>
+                        <div class="settings-body settings-grid">
+                            <section class="settings-card" id="llm-connection-card">
+                                <h3>Connection</h3>
+                                <div class="settings-field">
+                                    <label for="llm-provider">Provider</label>
+                                    <select id="llm-provider"></select>
+                                </div>
+                                <div id="llm-provider-fields" class="settings-fields settings-fields-grid"></div>
+                            </section>
+                            <section class="settings-card" id="llm-instructions-card">
+                                <h3>Instructions</h3>
+                                <div class="settings-field">
+                                    <label for="llm-system-prompt">System prompt</label>
+                                    <textarea id="llm-system-prompt" rows="6" placeholder="Leave blank to use the default SOC assistant prompt"></textarea>
+                                    <p class="settings-help">Optional. Blank uses the default SOC assistant prompt.</p>
+                                </div>
+                            </section>
+                            <section class="settings-card settings-span" id="openwebui-mcp-card" hidden>
+                                <h3>Open WebUI MCP connection</h3>
+                                <p class="settings-help">Registers SamiGPT on the Open WebUI host. The URL must be reachable from that host.</p>
+                                <div class="settings-split">
+                                    <div>
+                                        <div class="settings-field">
+                                            <label for="openwebui-mcp-url">Public MCP URL</label>
+                                            <input type="text" id="openwebui-mcp-url" placeholder="https://10.10.10.33:8082/mcp">
+                                        </div>
+                                        <div class="settings-actions">
+                                            <button type="button" id="openwebui-mcp-connect-btn" class="btn btn-primary btn-sm">Connect and verify</button>
+                                            <button type="button" id="openwebui-mcp-test-btn" class="btn btn-secondary btn-sm">Test</button>
+                                            <button type="button" id="openwebui-mcp-disconnect-btn" class="btn btn-secondary btn-sm">Disconnect</button>
+                                            <span id="openwebui-mcp-status-badge" class="status-badge">Unknown</span>
+                                        </div>
+                                        <p id="openwebui-mcp-error" class="settings-status is-error" hidden></p>
+                                    </div>
+                                    <dl class="health-details">
+                                        <div><dt>Registered</dt><dd id="openwebui-mcp-registered">—</dd></div>
+                                        <div><dt>Verified tools</dt><dd id="openwebui-mcp-tools">—</dd></div>
+                                        <div><dt>Open WebUI</dt><dd id="openwebui-mcp-origin">—</dd></div>
+                                    </dl>
+                                </div>
+                                <div class="settings-subsection">
+                                    <h4>Activity</h4>
+                                    <div id="openwebui-mcp-log" class="elastic-log" role="log" aria-live="polite"></div>
+                                    <div class="settings-actions">
+                                        <button type="button" id="openwebui-mcp-clear-log-btn" class="btn btn-secondary btn-sm">Clear log</button>
+                                    </div>
+                                </div>
+                            </section>
+                        </div>
+                    </div>
+                    <div id="integration-configure-elastic" hidden>
+                        <div class="session-header">
+                            <h2>Elastic clusters</h2>
+                        </div>
+                        <div class="settings-body settings-grid">
+                            <section class="settings-card" id="elastic-clusters-card">
+                                <h3>Configured clusters</h3>
+                                <p class="settings-help">Each session and autorun binds to one Elastic cluster. MCP SIEM tools use that cluster’s URL and credentials.</p>
+                                <div id="elastic-clusters-list" class="cluster-list"></div>
+                            </section>
+                            <section class="settings-card" id="elastic-add-card">
+                                <h3>Add cluster</h3>
+                                <div class="settings-fields-grid">
+                                    <div class="settings-field">
+                                        <label for="elastic-name">Name</label>
+                                        <input type="text" id="elastic-name" placeholder="Lab ELK">
+                                    </div>
+                                    <div class="settings-field">
+                                        <label for="elastic-url">URL</label>
+                                        <input type="text" id="elastic-url" placeholder="https://elastic.example.com:9200">
+                                    </div>
+                                    <p class="settings-help settings-field-wide">
+                                        Use the Elasticsearch API URL when possible (usually port 9200).
+                                        Kibana (5601) can be saved and tested, but search tools expect Elasticsearch.
+                                        SIEM query skills include KQL, Lucene, EQL, Query DSL, and ES|QL
+                                        (<code>search_kql_query</code>, <code>search_lucene_query</code>,
+                                        <code>search_eql_query</code>, <code>search_dsl_query</code>,
+                                        <code>search_esql_query</code>) — toggle them under Edit skills.
+                                    </p>
+                                    <div class="settings-field">
+                                        <label for="elastic-auth-type">Authentication</label>
+                                        <select id="elastic-auth-type">
+                                            <option value="api_key">API key</option>
+                                            <option value="basic">Username and password</option>
+                                        </select>
+                                    </div>
+                                    <div class="settings-field">
+                                        <label for="elastic-timeout">Timeout (seconds)</label>
+                                        <input type="number" id="elastic-timeout" min="5" max="120" value="30">
+                                    </div>
+                                    <div id="elastic-api-key-row" class="settings-field settings-field-wide">
+                                        <label for="elastic-api-key">API key</label>
+                                        <input type="password" id="elastic-api-key" autocomplete="off">
+                                    </div>
+                                    <div id="elastic-basic-row" class="settings-fields-grid settings-field-wide" hidden>
+                                        <div class="settings-field">
+                                            <label for="elastic-username">Username</label>
+                                            <input type="text" id="elastic-username" autocomplete="off">
+                                        </div>
+                                        <div class="settings-field">
+                                            <label for="elastic-password">Password</label>
+                                            <input type="password" id="elastic-password" autocomplete="off">
+                                        </div>
+                                    </div>
+                                    <label class="settings-toggle settings-field-wide">
+                                        <input type="checkbox" id="elastic-verify-ssl" checked>
+                                        <span class="toggle-label">Verify TLS certificates</span>
+                                    </label>
+                                    <div class="settings-actions settings-field-wide">
+                                        <button type="button" id="elastic-test-btn" class="btn btn-secondary btn-sm">Test connection</button>
+                                        <button type="button" id="elastic-add-btn" class="btn btn-primary btn-sm">Add cluster</button>
+                                    </div>
+                                </div>
+                            </section>
+                            <section class="settings-card" id="elastic-vector-card">
+                                <h3>Default MCP skill vector</h3>
+                                <p class="settings-help">
+                                    Copied onto every new cluster, which can then override it.
+                                    Example: <code>MSV:1/IRIS:N/SIEM:Y/EDR:N/SK:create_case=N</code>
+                                </p>
+                                <div class="settings-field">
+                                    <label for="elastic-default-skill-vector">Default vector</label>
+                                    <input type="text" id="elastic-default-skill-vector" class="skill-vector-input" readonly>
+                                </div>
+                                <div class="settings-actions">
+                                    <button type="button" id="elastic-edit-default-skills" class="btn btn-secondary btn-sm">Edit default skills</button>
+                                </div>
+                            </section>
+                            <section class="settings-card" id="elastic-log-card">
+                                <h3>Activity log</h3>
+                                <p class="settings-help">
+                                    Buttons on this page write here and to the browser console as <code>[Elastic]</code>.
+                                    Server logs are in <code>logs/debug.log</code> under <code>sami.web.elastic</code>.
+                                </p>
+                                <div id="elastic-activity-log" class="elastic-log" role="log" aria-live="polite"></div>
+                                <div class="settings-actions">
+                                    <button type="button" id="elastic-clear-log-btn" class="btn btn-secondary btn-sm">Clear log</button>
+                                </div>
+                            </section>
+                        </div>
+                    </div>
+                    <div id="integration-configure-netbox" hidden>
+                        <div class="session-header">
+                            <div>
+                                <h2>NetBox</h2>
+                                <p class="settings-header-copy">DCIM/IPAM enrichment for hosts, IPs, and prefixes during investigations.</p>
+                            </div>
+                            <div class="session-actions">
+                                <button type="button" id="netbox-test-btn" class="btn btn-secondary btn-sm">Test connection</button>
+                                <button type="button" id="netbox-save-btn" class="btn btn-primary btn-sm">Save</button>
+                            </div>
+                        </div>
+                        <div class="settings-body settings-grid">
+                            <section class="settings-card settings-span">
+                                <h3>Connection</h3>
+                                <p class="settings-help">
+                                    Map <code>NETBOX_URL</code> to the base URL and <code>NETBOX_TOKEN</code> to the API token.
+                                    Enable <code>netbox_lookup_ip</code>, <code>netbox_lookup_host</code>, <code>netbox_lookup_prefix</code>, and <code>netbox_search</code> with the <code>NB</code> skill-vector metric.
+                                </p>
+                                <div class="settings-fields-grid">
+                                    <div class="settings-field">
+                                        <label for="netbox-url">Base URL</label>
+                                        <input type="url" id="netbox-url" placeholder="http://10.10.10.79:8851">
+                                    </div>
+                                    <div class="settings-field">
+                                        <label for="netbox-token">API token</label>
+                                        <input type="password" id="netbox-token" placeholder="nbt_…" autocomplete="off">
+                                    </div>
+                                    <div class="settings-field">
+                                        <label for="netbox-timeout">Timeout (seconds)</label>
+                                        <input type="number" id="netbox-timeout" min="1" max="300" value="30">
+                                    </div>
+                                    <label class="settings-toggle">
+                                        <input type="checkbox" id="netbox-verify-ssl" checked>
+                                        <span class="toggle-label">Verify TLS certificates</span>
+                                    </label>
+                                    <p id="netbox-settings-status" class="settings-status settings-field-wide" role="status" aria-live="polite" hidden></p>
+                                </div>
+                            </section>
+                        </div>
+                    </div>
+                    <div id="settings-general-content" class="settings-content" data-settings-page-content="general" style="display: none;">
+                        <div class="session-header">
+                            <div class="page-heading">
+                                <h2>General</h2>
+                                <p class="page-caption">What the terminal shows, and the caps on each prompt.</p>
+                            </div>
+                            <div class="session-actions">
+                                <button type="button" id="general-reset-btn" class="btn btn-secondary btn-sm">Reset to defaults</button>
+                                <button type="button" id="general-save-btn" class="btn btn-primary btn-sm">Save limits</button>
+                            </div>
+                        </div>
+                        <div class="settings-body settings-grid">
+                            <section class="settings-card">
+                                <h3>Display</h3>
+                                <div class="settings-field">
+                                    <label class="settings-toggle">
+                                        <input type="checkbox" id="debug-toggle">
+                                        <span class="toggle-label">Enable debug mode (show full JSON results)</span>
+                                    </label>
+                                    <p class="settings-help">Off shows only the agent's reply. On renders the full JSON result in the terminal.</p>
+                                </div>
+                                <div class="settings-field">
+                                    <label class="settings-toggle">
+                                        <input type="checkbox" id="thinking-toggle">
+                                        <span class="toggle-label">Show thinking (decisions and MCP tools)</span>
+                                    </label>
+                                    <p class="settings-help">Live model round, reasoning, and each MCP tool, kept above the reply and separate from the JSON dump.</p>
+                                </div>
+                            </section>
+                            <section class="settings-card">
+                                <h3>Investigation limits</h3>
+                                <p class="settings-help">Saved in <code>config.json</code>. The next session or autorun prompt uses these caps.</p>
+                                <div class="settings-fields-grid">
+                                    <div class="settings-field">
+                                        <label for="general-max-rounds">Model rounds per prompt</label>
+                                        <input type="number" id="general-max-rounds" min="1" max="200" value="12">
+                                        <p class="settings-help">Default 12. How many times the model may answer and call tools before it must stop.</p>
+                                    </div>
+                                    <div class="settings-field">
+                                        <label for="general-tool-result-chars">Tool result characters</label>
+                                        <input type="number" id="general-tool-result-chars" min="500" max="200000" value="8000">
+                                        <p class="settings-help">Default 8000. Longer tool output is cut off before the next model round.</p>
+                                    </div>
+                                    <div class="settings-field">
+                                        <label for="general-trace-chars">Thinking trace characters</label>
+                                        <input type="number" id="general-trace-chars" min="200" max="100000" value="6000">
+                                        <p class="settings-help">Default 6000. How much of each thought or tool result stays in the live view.</p>
+                                    </div>
+                                    <div class="settings-field">
+                                        <label for="general-request-timeout">Model request timeout (seconds)</label>
+                                        <input type="number" id="general-request-timeout" min="15" max="3600" value="180">
+                                        <p class="settings-help">Default 180. One model reply. A timeout is retried once, then the run stops.</p>
+                                    </div>
+                                </div>
+                            </section>
+                            <section class="settings-card settings-span">
+                                <h3>Detection as Code</h3>
+                                <p class="settings-help">Saved in <code>config.json</code>. Rule files stay in this folder. They are not copied into SamiGPT. Extra suggested fields are read from <code>suggested_fields.json</code> in that folder. Each rule's highlighted investigation fields are suggested as well.</p>
+                                <div class="settings-fields-grid">
+                                    <div class="settings-field settings-field-wide">
+                                        <label for="detection-rules-dir">Rules folder</label>
+                                        <input type="text" id="detection-rules-dir" spellcheck="false" placeholder="/path/to/rules" autocomplete="off">
+                                        <p id="detection-rules-status" class="settings-help"></p>
+                                    </div>
+                                    <div class="settings-field">
+                                        <label for="detection-alerts-hours">Alerts lookback (hours)</label>
+                                        <input type="number" id="detection-alerts-hours" min="1" max="2160" value="168">
+                                        <p class="settings-help">Default 168. How far back the Alerts list searches open alerts.</p>
+                                    </div>
+                                    <div class="settings-field">
+                                        <label for="detection-match-hours">Match lookback (hours)</label>
+                                        <input type="number" id="detection-match-hours" min="1" max="2160" value="2160">
+                                        <p class="settings-help">Default 2160. How far back Acknowledge and Close look for the same checked fields.</p>
+                                    </div>
+                                </div>
+                                <div class="settings-field">
+                                    <button type="button" id="detection-settings-save" class="btn btn-primary btn-sm">Save detection settings</button>
+                                </div>
+                            </section>
+                        </div>
+                    </div>
+                    <div id="settings-appearance-content" class="settings-content" data-settings-page-content="appearance" style="display: none;">
+                        <div class="session-header">
+                            <div class="page-heading">
+                                <h2>Appearance</h2>
+                                <p class="page-caption">Applies immediately in this browser. Match system uses U-Theme in dark mode and B-Theme in light mode.</p>
+                            </div>
+                        </div>
+                        <div class="settings-body settings-grid">
+                            <section class="settings-card settings-span">
+                                <h3>Theme</h3>
+                                <div class="theme-picker" role="radiogroup" aria-label="Theme">
+                                    <label class="theme-option">
+                                        <input type="radio" name="appearance-theme" value="system" id="appearance-theme-system">
+                                        <span class="theme-option-body">
+                                            <span class="theme-preview-split" aria-hidden="true">
+                                                <span class="theme-preview-half" data-theme="u">
+                                                    <span class="theme-preview-chrome"></span>
+                                                    <span class="theme-preview-main"><span class="theme-preview-accent"></span></span>
+                                                </span>
+                                                <span class="theme-preview-half" data-theme="b">
+                                                    <span class="theme-preview-chrome"></span>
+                                                    <span class="theme-preview-main"><span class="theme-preview-accent"></span></span>
+                                                </span>
+                                            </span>
+                                            <span class="theme-option-copy">
+                                                <strong>Match system</strong>
+                                                <span>Follow the operating system light or dark preference.</span>
+                                            </span>
+                                        </span>
+                                    </label>
+                                    <label class="theme-option">
+                                        <input type="radio" name="appearance-theme" value="ft" id="appearance-theme-ft">
+                                        <span class="theme-option-body">
+                                            <span class="theme-preview" data-theme="ft" aria-hidden="true">
+                                                <span class="theme-preview-chrome"></span>
+                                                <span class="theme-preview-main"><span class="theme-preview-accent"></span></span>
+                                            </span>
+                                            <span class="theme-option-copy">
+                                                <strong>FT-Theme</strong>
+                                                <span>A security-focused interface with a strong enterprise/network-security visual language.</span>
+                                            </span>
+                                        </span>
+                                    </label>
+                                    <label class="theme-option">
+                                        <input type="radio" name="appearance-theme" value="u" id="appearance-theme-u">
+                                        <span class="theme-option-body">
+                                            <span class="theme-preview" data-theme="u" aria-hidden="true">
+                                                <span class="theme-preview-chrome"></span>
+                                                <span class="theme-preview-main"><span class="theme-preview-accent"></span></span>
+                                            </span>
+                                            <span class="theme-option-copy">
+                                                <strong>U-Theme</strong>
+                                                <span>A modern security-operations interface with a dark, analytical, professional appearance.</span>
+                                            </span>
+                                        </span>
+                                    </label>
+                                    <label class="theme-option">
+                                        <input type="radio" name="appearance-theme" value="b" id="appearance-theme-b">
+                                        <span class="theme-option-body">
+                                            <span class="theme-preview" data-theme="b" aria-hidden="true">
+                                                <span class="theme-preview-chrome"></span>
+                                                <span class="theme-preview-main"><span class="theme-preview-accent"></span></span>
+                                            </span>
+                                            <span class="theme-option-copy">
+                                                <strong>B-Theme</strong>
+                                                <span>A clean blue enterprise-security interface with a professional and technical visual language.</span>
+                                            </span>
+                                        </span>
+                                    </label>
+                                </div>
+                            </section>
+                        </div>
+                    </div>
+                    <div id="settings-integrations-content" class="settings-content" data-settings-page-content="integrations" style="display: none;">
+                        <div class="session-header">
+                            <div>
+                                <h2>Integrations</h2>
+                                <p class="settings-header-copy">Check configuration and connectivity across the services SamiGPT depends on.</p>
+                            </div>
+                            <div class="session-actions">
+                                <span id="integrations-summary-value" class="integration-summary">— configured</span>
+                                <button type="button" id="integrations-refresh-btn" class="btn btn-secondary btn-sm">Refresh</button>
+                            </div>
+                        </div>
+                        <div class="settings-body">
+                            <section class="integration-overview" aria-labelledby="integrations-overview-title">
+                                <div>
+                                    <h3 id="integrations-overview-title">Connection center</h3>
+                                    <p>Run connection checks or per-skill smoke tests. Critical actions are skipped, temporary records are deleted, and credentials stay on the server.</p>
+                                </div>
+                                <div class="integration-legend" aria-label="Status legend">
+                                    <span><i class="legend-dot is-configured"></i>Configured</span>
+                                    <span><i class="legend-dot is-unconfigured"></i>Needs setup</span>
+                                </div>
+                            </section>
+                            <p id="integrations-page-status" class="settings-status" role="status" aria-live="polite" hidden></p>
+                            <div id="integrations-grid" class="integrations-grid" aria-live="polite"></div>
+                            <section id="integration-configure" class="integration-configure" hidden>
+                                <div class="integration-configure-bar">
+                                    <h3 id="integration-configure-title">Configure</h3>
+                                    <button type="button" id="integration-configure-back" class="btn btn-secondary btn-sm">Back</button>
+                                </div>
+                                <div id="integration-configure-host"></div>
+                            </section>
+                        </div>
+                    </div>
+                    <div id="cost-content" class="cost-content" style="display: none;">
+                        <div class="session-header">
+                            <h2>Cost</h2>
+                            <div class="session-actions">
+                                <button type="button" id="cost-refresh-btn" class="btn btn-secondary btn-sm">Refresh</button>
+                            </div>
+                        </div>
+                        <div class="settings-body">
+                            <p id="cost-status" class="settings-help" hidden></p>
+                            <div id="cost-overview" class="cost-page" data-cost-page-content="overview"></div>
+                            <div id="cost-sessions" class="cost-page" data-cost-page-content="sessions" style="display: none;"></div>
+                            <div id="cost-models" class="cost-page" data-cost-page-content="models" style="display: none;"></div>
+                            <div id="cost-calls" class="cost-page" data-cost-page-content="calls" style="display: none;"></div>
+                            <div id="cost-rates" class="cost-page" data-cost-page-content="rates" style="display: none;"></div>
+                        </div>
+                    </div>
+                    <div id="requests-content" class="requests-content" style="display: none;">
+                        <div class="session-header">
+                            <h2>Requests</h2>
+                            <div class="session-actions">
+                                <span id="requests-pending-label" class="cluster-pill">Open items</span>
+                                <button type="button" class="btn btn-secondary btn-sm" data-request-select-all="actionable" title="Select all open approvals and informational notes">Select open</button>
+                                <button type="button" class="btn btn-secondary btn-sm" id="requests-refresh-btn" data-request-refresh title="Check linked GitHub issues and archive notes whose issues are already closed">Refresh</button>
+                            </div>
+                        </div>
+                        <div class="requests-layout">
+                            <aside class="requests-list-pane">
+                                <div class="requests-filters">
+                                    <button type="button" class="requests-filter active" data-request-filter="open">Open</button>
+                                    <button type="button" class="requests-filter" data-request-filter="archived">Archived</button>
+                                    <button type="button" class="requests-filter" data-request-filter="all">All</button>
+                                    <button type="button" class="requests-filter requests-facet" data-request-github-facet hidden title="Show only items linked to a GitHub issue">GitHub</button>
+                                </div>
+                                <div id="requests-bulk-bar" class="requests-bulk-bar" hidden></div>
+                                <div id="requests-list" class="requests-list" role="list"></div>
+                            </aside>
+                            <section id="requests-detail" class="requests-detail" aria-live="polite">
+                                <div class="requests-detail-empty">Select a request to review it.</div>
+                            </section>
+                        </div>
+                    </div>
+                    <div id="detections-content" class="page-content detections-content" style="display: none;">
+                        <div class="page-header session-header">
+                            <div class="page-heading">
+                                <h2 id="detections-title">Alerts</h2>
+                                <p id="detections-caption" class="page-caption">Open alerts. Check fields, then ask, except, acknowledge, or close.</p>
+                            </div>
+                        </div>
+                        <p id="detections-status" class="page-status" role="status" aria-live="polite" hidden></p>
+                        <div id="detections-alerts" data-detections-page-content="alerts">
+                            <div class="detections-split">
+                                <aside class="detections-list-pane">
+                                    <div class="detections-toolbar">
+                                        <input id="alerts-search" type="search" placeholder="Search rule, host, or severity" aria-label="Search alerts">
+                                        <button type="button" class="btn btn-secondary btn-sm" id="alerts-refresh">Refresh</button>
+                                    </div>
+                                    <p id="alerts-count" class="detections-count"></p>
+                                    <div id="alerts-list" class="detections-list" role="list" aria-label="Open alerts"></div>
+                                </aside>
+                                <section id="alerts-detail" class="detections-detail" aria-live="polite">
+                                    <p id="alerts-empty" class="detections-empty">Select an alert to review its evidence and decide what to do.</p>
+                                    <header id="alerts-summary" class="detections-summary" hidden></header>
+                                    <div id="alerts-field-block" hidden>
+                                        <div class="detections-section-head">
+                                            <h3>Evidence</h3>
+                                            <p id="alerts-selected" class="detections-meta">Checked fields go with every action.</p>
+                                            <div class="detections-inline-actions">
+                                                <button type="button" class="btn btn-secondary btn-sm" id="alerts-select-suggested">Suggested</button>
+                                                <button type="button" class="btn btn-secondary btn-sm" id="alerts-clear">Clear</button>
+                                            </div>
+                                        </div>
+                                        <ul id="alerts-fields" class="detections-fields" hidden></ul>
+                                    </div>
+                                    <div class="detections-actions" id="alerts-actions" hidden>
+                                        <section class="detections-action-group">
+                                            <h3>Ask</h3>
+                                            <p class="detections-hint">One model call. The answer stays on this alert.</p>
+                                            <div class="detections-ask-row">
+                                                <label>Template
+                                                    <select id="alerts-ask-template" aria-label="Ask template"></select>
+                                                </label>
+                                                <input id="alerts-ask-custom" type="text" placeholder="Your question" aria-label="Custom question" hidden>
+                                                <button type="button" class="btn btn-secondary btn-sm" data-detection-action="ask">Ask about this alert</button>
+                                            </div>
+                                            <pre id="alerts-answer" class="detections-answer" hidden></pre>
+                                        </section>
+                                        <section class="detections-action-group">
+                                            <h3>Exception</h3>
+                                            <p class="detections-hint">Sends the checked fields to Review. Nothing is written until you implement it there.</p>
+                                            <div class="detections-button-row">
+                                                <button type="button" class="btn btn-secondary btn-sm" data-detection-action="exception">Create exception from checked fields</button>
+                                                <button type="button" class="btn btn-secondary btn-sm" data-detection-action="suggest">Suggest with AI</button>
+                                            </div>
+                                        </section>
+                                        <section class="detections-action-group">
+                                            <h3>Workflow</h3>
+                                            <p class="detections-hint">Updates every open alert for this rule that contains each checked field. Closing does not add an exception.</p>
+                                            <label class="detections-note" id="alerts-note-label" for="alerts-note">Optional note
+                                                <textarea id="alerts-note" rows="3" placeholder="Leave empty to acknowledge or close without a note"></textarea>
+                                            </label>
+                                            <div class="detections-button-row">
+                                                <button type="button" class="btn btn-secondary btn-sm" data-detection-action="acknowledge">Acknowledge</button>
+                                                <button type="button" class="btn btn-danger btn-sm" data-detection-action="close">Close</button>
+                                            </div>
+                                        </section>
+                                    </div>
+                                </section>
+                            </div>
+                        </div>
+                        <div id="detections-rules" data-detections-page-content="rules" hidden>
+                            <div class="detections-split">
+                                <aside class="detections-list-pane">
+                                    <div class="detections-toolbar">
+                                        <input id="rules-search" type="search" placeholder="Search name, tag, or query" aria-label="Search rules">
+                                    </div>
+                                    <p id="rules-count" class="detections-count"></p>
+                                    <div id="rules-list" class="detections-list" role="list" aria-label="Rules"></div>
+                                </aside>
+                                <section id="rules-detail" class="detections-detail" aria-live="polite">
+                                    <p id="rules-empty" class="detections-empty">Select a rule to read its query and exceptions.</p>
+                                    <header id="rules-summary" class="detections-summary" hidden></header>
+                                    <section id="rules-query-block" class="detections-block" hidden>
+                                        <h3>Query</h3>
+                                        <pre id="rules-query" class="detections-code"></pre>
+                                    </section>
+                                    <section id="rules-exceptions-block" class="detections-block" hidden>
+                                        <h3>Exceptions</h3>
+                                        <pre id="rules-exceptions" class="detections-code"></pre>
+                                    </section>
+                                    <div id="rules-disable-bar" class="detections-action-group" hidden>
+                                        <p class="detections-hint">Disable opens a review. The file is renamed only when you implement it.</p>
+                                        <button type="button" class="btn btn-secondary btn-sm" id="rules-disable">Disable through review</button>
+                                    </div>
+                                </section>
+                            </div>
+                        </div>
+                        <div id="detections-review" data-detections-page-content="review" hidden>
+                            <div class="detections-split">
+                                <aside class="detections-list-pane">
+                                    <p id="review-count" class="detections-count"></p>
+                                    <div id="review-list" class="detections-list" role="list" aria-label="Open reviews"></div>
+                                </aside>
+                                <section id="review-detail" class="detections-detail" aria-live="polite">
+                                    <p id="review-empty" class="detections-empty">Select a review. Unchecked conditions are left out of the file.</p>
+                                    <div id="review-body" hidden>
+                                        <div id="review-overview" class="detections-overview"></div>
+                                        <section class="detections-block" id="review-conditions-block">
+                                            <div class="detections-section-head">
+                                                <h3>Conditions</h3>
+                                                <p id="review-selected" class="detections-meta"></p>
+                                            </div>
+                                            <div id="review-conditions" class="detections-conditions"></div>
+                                        </section>
+                                        <section class="detections-block">
+                                            <h3>Change</h3>
+                                            <pre id="review-diff" class="detections-diff" hidden></pre>
+                                        </section>
+                                        <label class="detections-note" id="review-feedback-label" for="review-feedback" hidden>Ask for changes
+                                            <textarea id="review-feedback" rows="3" placeholder="What should the next draft change?"></textarea>
+                                        </label>
+                                        <div class="detections-actions" id="review-actions" hidden>
+                                            <p id="review-action-hint" class="detections-hint"></p>
+                                            <div class="detections-button-row">
+                                                <button type="button" class="btn btn-secondary btn-sm" data-review-action="draft">Draft</button>
+                                                <button type="button" class="btn btn-secondary btn-sm" data-review-action="revise">Ask for changes</button>
+                                                <button type="button" class="btn btn-primary btn-sm" data-review-action="implement">Implement</button>
+                                                <button type="button" class="btn btn-secondary btn-sm" data-review-action="reject">Reject</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </section>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="mcp-content" class="settings-content" style="display: none;">
+                        <div class="session-header">
+                            <div class="page-heading">
+                                <h2>MCP Server</h2>
+                                <p class="page-caption">Separate HTTP listener from this web UI. Cursor and Claude can still use stdio.</p>
+                            </div>
+                            <div class="session-actions">
+                                <div class="settings-action-group">
+                                    <span id="mcp-status-badge" class="status-badge">Unknown</span>
+                                    <button id="mcp-refresh-btn" class="btn btn-secondary btn-sm">Refresh</button>
+                                </div>
+                                <div class="settings-action-group">
+                                    <button id="mcp-start-btn" class="btn btn-primary btn-sm">Start</button>
+                                    <button id="mcp-stop-btn" class="btn btn-secondary btn-sm">Stop</button>
+                                    <button id="mcp-restart-btn" class="btn btn-secondary btn-sm">Restart</button>
+                                </div>
+                                <button id="mcp-save-btn" class="btn btn-primary btn-sm">Save</button>
+                            </div>
+                        </div>
+                        <div class="settings-body settings-grid">
+                            <section class="settings-card" id="mcp-health-card">
+                                <h3>Health</h3>
+                                <dl id="mcp-health-details" class="health-details">
+                                    <div><dt>Status</dt><dd id="mcp-health-status">—</dd></div>
+                                    <div><dt>Bind</dt><dd id="mcp-health-bind">—</dd></div>
+                                    <div><dt>Tools</dt><dd id="mcp-health-tools">—</dd></div>
+                                    <div><dt>Started</dt><dd id="mcp-health-started">—</dd></div>
+                                </dl>
+                                <div id="mcp-integrations" class="integration-pills"></div>
+                                <p id="mcp-last-error" class="settings-status is-error" hidden></p>
+                            </section>
+                            <section class="settings-card" id="mcp-connect-card">
+                                <h3>How to connect</h3>
+                                <div class="settings-field">
+                                    <p class="settings-help">MCP Streamable HTTP (Open WebUI and standard MCP clients)</p>
+                                    <pre id="mcp-http-snippet" class="autorun-prompt"></pre>
+                                </div>
+                                <div class="settings-field">
+                                    <p class="settings-help">Stdio (Cursor IDE, Claude Desktop)</p>
+                                    <pre class="autorun-prompt">python -m src.mcp.mcp_server</pre>
+                                </div>
+                            </section>
+                            <section class="settings-card" id="mcp-listener-card">
+                                <h3>Listener</h3>
+                                <div class="settings-fields-grid">
+                                    <div class="settings-toggle-row">
+                                        <label class="settings-toggle">
+                                            <input type="checkbox" id="mcp-enabled">
+                                            <span class="toggle-label">MCP HTTP server enabled</span>
+                                        </label>
+                                        <label class="settings-toggle">
+                                            <input type="checkbox" id="mcp-auto-start">
+                                            <span class="toggle-label">Auto-start with the web interface</span>
+                                        </label>
+                                    </div>
+                                    <div class="settings-field">
+                                        <label for="mcp-host">Host</label>
+                                        <input type="text" id="mcp-host" placeholder="127.0.0.1">
+                                        <p class="settings-help">Use <code>0.0.0.0</code> as the bind host for remote clients.</p>
+                                    </div>
+                                    <div class="settings-field">
+                                        <label for="mcp-port">Port</label>
+                                        <input type="number" id="mcp-port" min="1" max="65535" value="8082">
+                                    </div>
+                                    <div class="settings-field settings-field-wide">
+                                        <label for="mcp-public-url">Public URL</label>
+                                        <input type="text" id="mcp-public-url" placeholder="https://10.10.10.33:8082/mcp">
+                                        <p class="settings-help">A concrete host or IP. Disable TLS only on a trusted private network.</p>
+                                    </div>
+                                    <label class="settings-toggle settings-field-wide">
+                                        <input type="checkbox" id="mcp-tls" checked>
+                                        <span class="toggle-label">Use TLS (recommended)</span>
+                                    </label>
+                                </div>
+                            </section>
+                        </div>
+                    </div>
+                    <!-- Autorun Details Panel (shown when Autoruns view is active) -->
+                    <div id="autorun-content" class="autorun-content" hidden>
+                        <div class="session-header">
+                            <h2 id="autorun-title">Autorun</h2>
+                            <div class="session-actions">
+                                <span id="autorun-status" class="status-badge">Enabled</span>
+                                <span id="autorun-cluster" class="cluster-pill" hidden></span>
+                                <button id="autorun-edit-btn" class="btn btn-secondary btn-sm">Edit settings</button>
+                                <button id="autorun-toggle-btn" class="btn btn-secondary btn-sm">Disable</button>
+                                <button id="autorun-clear-btn" class="btn btn-secondary btn-sm">Clear history</button>
+                                <button id="autorun-export-btn" class="btn btn-secondary btn-sm">Export</button>
+                                <button id="autorun-delete-btn" class="btn btn-danger btn-sm">Delete</button>
+                            </div>
+                        </div>
+                        <div class="settings-body">
+                            <p class="settings-help">
+                                <strong>Starting prompt:</strong>
+                            </p>
+                            <pre id="autorun-prompt" class="autorun-prompt"></pre>
+
+                            <p class="settings-help" id="autorun-condition-display" style="display: none;">
+                                <strong>Condition function:</strong>
+                                <span id="autorun-condition-value"></span>
+                            </p>
+
+                            <p class="settings-help">
+                                <strong>Interval:</strong>
+                                <span id="autorun-interval-display"></span>
+                            </p>
+
+                            <p class="settings-help" id="autorun-meta"></p>
+                        </div>
+
+                        <!-- Read-only terminal showing the autorun's backing session as a long chat -->
+                        <div class="terminal-container autorun-terminal-container">
+                            <div class="terminal" id="autorun-terminal"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast-region" class="toast-region" aria-live="polite" aria-relevant="additions text"></div>
+
+    <!-- New Session Modal -->
+    <div id="new-session-modal" class="modal" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Create New Session</h3>
+                <span class="close" id="close-session-modal">&times;</span>
+            </div>
+            <div class="modal-body">
+                <label for="session-name">Session Name (optional):</label>
+                <input type="text" id="session-name" placeholder="Leave blank for a random ID">
+                <label for="session-cluster-select">Elastic cluster:</label>
+                <select id="session-cluster-select">
+                    <option value="">No Elastic clusters configured</option>
+                </select>
+                <small>The agent in this tab will use this cluster’s credentials for SIEM tools.</small>
+                <label for="session-alert-select">Alert (optional):</label>
+                <select id="session-alert-select">
+                    <option value="">None</option>
+                </select>
+                <small>Pick a recent alert to paste “investigate this alert _id: …” into the prompt after the session opens. Nothing is sent automatically.</small>
+            </div>
+            <div class="modal-footer">
+                <button id="create-session-btn" class="btn btn-primary">Create</button>
+                <button id="cancel-session-btn" class="btn btn-secondary">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- New Autorun Modal -->
+    <div id="new-autorun-modal" class="modal" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Create New Autorun</h3>
+                <span class="close" id="close-autorun-modal">&times;</span>
+            </div>
+            <div class="modal-body">
+                <label for="autorun-name">Name:</label>
+                <input type="text" id="autorun-name" placeholder="Check Recent Alerts">
+                <label for="autorun-cluster-select">Elastic cluster:</label>
+                <select id="autorun-cluster-select">
+                    <option value="">No Elastic clusters configured</option>
+                </select>
+                <small>Scheduled runs use this cluster for SIEM tools and alert conditions.</small>
+                
+                <label for="autorun-command">Starting prompt:</label>
+                <textarea
+                    id="autorun-command"
+                    rows="4"
+                    placeholder="What should the agent do on each run? Example: triage new uninvestigated alerts."
+                ></textarea>
+                
+                <div class="modal-label-row">
+                    <label for="autorun-condition">Condition function (optional)</label>
+                    <button type="button" id="condition-help-link" class="help-link">Help</button>
+                </div>
+                <div id="condition-help-tooltip" class="help-tooltip help-tooltip-hidden">
+                    <strong>Supported condition functions:</strong>
+                    <ul style="margin: 8px 0; padding-left: 20px;">
+                        <li><code>get_recent_alerts</code> - Only execute if there are uninvestigated alerts</li>
+                        <li><code>list_cases</code> - Only execute if there are open cases</li>
+                    </ul>
+                    <p style="margin: 8px 0 0 0; font-size: 0.9em;">
+                        The autorun will only execute if the condition function returns content. 
+                        If the function returns empty/no content, the autorun will be skipped.
+                        For <code>get_recent_alerts</code>, set lookback hours to control how far back
+                        the condition searches (default 1 hour).
+                    </p>
+                </div>
+                <select id="autorun-condition">
+                    <option value="">No condition (always execute)</option>
+                    <option value="get_recent_alerts">get_recent_alerts (only execute if there are uninvestigated alerts)</option>
+                    <option value="list_cases">list_cases (only execute if there are open cases)</option>
+                </select>
+                <small>
+                    Choose a condition function to control when the autorun runs.
+                    If you leave this as \"No condition\", the autorun will always execute on schedule.
+                </small>
+
+                <label for="autorun-condition-hours">Lookback hours (optional):</label>
+                <input type="number" id="autorun-condition-hours" min="1" step="1" value="1" placeholder="1">
+                <small>
+                    How many hours back <code>get_recent_alerts</code> should search for uninvestigated
+                    alerts. Default is 1. Ignored for other conditions.
+                </small>
+
+                <label for="autorun-condition-limit">Items per run (optional):</label>
+                <input type="number" id="autorun-condition-limit" min="1" step="1" placeholder="All (default)">
+                <small>
+                    Set to 1 to triage a single alert per run. The condition results are passed
+                    into the prompt, so the agent starts with the alert already loaded.
+                </small>
+                <p class="form-warning" style="margin: 0.5rem 0; color: var(--warning, #b45309); font-size: 0.9em;">
+                    Short intervals (&lt; 60s) with limit &gt; 1 multiply Approvals/Notes per tick.
+                    Prefer <code>limit=1</code> for clean one-alert-at-a-time triage.
+                </p>
+                
+                <label for="autorun-interval">Interval (seconds):</label>
+                <input type="number" id="autorun-interval" value="300" min="5" step="5">
+                <small id="autorun-interval-preview">Every 5 minutes</small>
+            </div>
+            <div class="modal-footer">
+                <button id="create-autorun-btn" class="btn btn-primary">Create</button>
+                <button id="cancel-autorun-btn" class="btn btn-secondary">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Autorun Modal -->
+    <div id="edit-autorun-modal" class="modal" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Edit Autorun Settings</h3>
+                <span class="close" id="close-edit-autorun-modal">&times;</span>
+            </div>
+            <div class="modal-body">
+                <label for="edit-autorun-name">Name:</label>
+                <input type="text" id="edit-autorun-name">
+
+                <label for="edit-autorun-cluster-select">Elastic cluster:</label>
+                <select id="edit-autorun-cluster-select">
+                    <option value="">No Elastic clusters configured</option>
+                </select>
+
+                <label for="edit-autorun-command">Starting prompt:</label>
+                <textarea id="edit-autorun-command" rows="4"></textarea>
+
+                <label for="edit-autorun-condition">Condition function:</label>
+                <select id="edit-autorun-condition">
+                    <option value="">No condition (always execute)</option>
+                    <option value="get_recent_alerts">get_recent_alerts</option>
+                    <option value="list_cases">list_cases</option>
+                </select>
+
+                <label for="edit-autorun-condition-hours">Lookback hours (optional):</label>
+                <input type="number" id="edit-autorun-condition-hours" min="1" step="1" value="1" placeholder="1">
+                <small>
+                    How many hours back <code>get_recent_alerts</code> should search (default 1).
+                    Ignored for other conditions.
+                </small>
+
+                <label for="edit-autorun-condition-limit">Items per run (optional):</label>
+                <input type="number" id="edit-autorun-condition-limit" min="1" step="1" placeholder="All (default)">
+                <small>Set to 1 to triage a single alert per run.</small>
+                <p class="form-warning" style="margin: 0.5rem 0; color: var(--warning, #b45309); font-size: 0.9em;">
+                    Short intervals (&lt; 60s) with limit &gt; 1 multiply Approvals/Notes per tick.
+                    Prefer <code>limit=1</code> for clean one-alert-at-a-time triage.
+                </p>
+
+                <label for="edit-autorun-interval">Interval (seconds):</label>
+                <input type="number" id="edit-autorun-interval" min="5" step="5">
+                <small id="edit-autorun-interval-preview"></small>
+            </div>
+            <div class="modal-footer">
+                <button id="save-autorun-settings-btn" class="btn btn-primary">Save settings</button>
+                <button id="cancel-edit-autorun-btn" class="btn btn-secondary">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MCP skill vector editor -->
+    <div id="skill-vector-modal" class="modal" style="display: none;">
+        <div class="modal-content modal-wide">
+            <div class="modal-header">
+                <h3 id="skill-vector-title">MCP skills</h3>
+                <span class="close" id="close-skill-vector-modal">&times;</span>
+            </div>
+            <div class="modal-body">
+                <p class="settings-help" id="skill-vector-help"></p>
+                <label for="skill-vector-string">Skill vector</label>
+                <textarea id="skill-vector-string" class="skill-vector-input" rows="3" spellcheck="false"></textarea>
+                <p id="skill-vector-error" class="settings-help skill-vector-error" hidden></p>
+                <div id="skill-vector-groups" class="skill-groups"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" id="skill-vector-reset-btn" class="btn btn-secondary">Reset to all on</button>
+                <button type="button" id="cancel-skill-vector-btn" class="btn btn-secondary">Cancel</button>
+                <button type="button" id="save-skill-vector-btn" class="btn btn-primary">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PDF Export Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    
+    <!-- Markdown Rendering Library -->
+    <script src="https://cdn.jsdelivr.net/npm/marked@12.0.0/marked.min.js"></script>
+    
+    <!-- Core utilities (no dependencies) -->
+    <script src="/static/utils.js?v=6"></script>
+    <script src="/static/toast.js?v=1"></script>
+    
+    <!-- API client (no dependencies) -->
+    <script src="/static/api.js?v=20"></script>
+    
+    <!-- Component modules (depend on utils) -->
+    <script src="/static/websocket.js?v=2"></script>
+    <script src="/static/terminal.js?v=6"></script>
+    <script src="/static/sessions.js?v=8"></script>
+    <script src="/static/pdf_export.js?v=2"></script>
+    <script src="/static/autoruns.js?v=14"></script>
+    <script src="/static/modals.js?v=8"></script>
+    <script src="/static/requests.js?v=6"></script>
+    <script src="/static/cost.js?v=2"></script>
+    <script src="/static/overview.js?v=2"></script>
+    <script src="/static/library.js?v=3"></script>
+    <script src="/static/reports.js?v=3"></script>
+    <script src="/static/audit.js?v=1"></script>
+    <script src="/static/operators.js?v=1"></script>
+    <script src="/static/detections.js?v=6"></script>
+    
+    <!-- Main application (depends on all modules) -->
+    <script src="/static/settings.js?v=7"></script>
+    <script src="/static/elastic_settings.js?v=8"></script>
+    <script src="/static/netbox_settings.js?v=1"></script>
+    <script src="/static/integrations_settings.js?v=6"></script>
+    <script src="/static/theme.js?v=1"></script>
+    <script src="/static/app.js?v=27"></script>
+</body>
+</html>
+

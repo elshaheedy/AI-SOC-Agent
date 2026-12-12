@@ -1,0 +1,240 @@
+/* Layout Styles - Main layout, sidebar, header, and content area */
+
+/* Main layout with left sidebar */
+.main-layout {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+}
+
+.sidebar {
+    width: 220px;
+    background: var(--color-surface);
+    border-right: 1px solid var(--color-border);
+    display: flex;
+    flex-direction: column;
+    padding: 12px 8px;
+    overflow-y: auto;
+}
+
+.sidebar-group {
+    margin-bottom: 4px;
+}
+
+.sidebar-group:last-child {
+    margin-bottom: 0;
+}
+
+.sidebar-header {
+    padding: 8px 8px 2px 8px;
+}
+
+.sidebar-title {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--color-text-muted);
+}
+
+.nav-item {
+    width: 100%;
+    text-align: left;
+    text-decoration: none;
+    padding: 8px 10px;
+    margin-bottom: 4px;
+    border-radius: var(--radius);
+    border: none;
+    background: transparent;
+    color: var(--color-text);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    font-size: 13px;
+    font-family: inherit;
+    letter-spacing: inherit;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.nav-item:hover {
+    background: var(--color-hover);
+}
+
+.nav-item.active {
+    background: var(--color-active);
+    color: var(--color-text-strong);
+}
+
+.nav-label {
+    margin-left: 4px;
+}
+
+.main-panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+/* Header */
+header {
+    background: var(--color-surface);
+    border-bottom: 1px solid var(--color-border);
+    padding: 12px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+header h1 {
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--color-text-strong);
+}
+
+.header-actions {
+    display: flex;
+    gap: 10px;
+}
+
+.readiness-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    padding: 10px 20px;
+    border-bottom: 1px solid var(--color-warning-border);
+    background: var(--color-warning-bg);
+    color: var(--color-warning-text);
+}
+
+.readiness-banner[hidden] {
+    display: none;
+}
+
+.readiness-banner.is-error {
+    border-bottom-color: var(--color-danger);
+    background: var(--color-danger-bg);
+    color: var(--color-danger-text);
+}
+
+.readiness-banner-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.readiness-banner-copy strong {
+    color: var(--color-text-strong);
+    font-size: 13px;
+}
+
+.readiness-banner-copy span {
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+@media (max-width: 720px) {
+    .readiness-banner {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
+
+/* Content Area */
+.content-area {
+    flex: 1;
+    /* Let the main content scroll vertically when it doesn't fit,
+       while still preventing horizontal overflow. */
+    overflow-x: hidden;
+    overflow-y: auto;
+    background: var(--color-app);
+    display: flex;
+    flex-direction: column;
+    min-height: 0; /* Critical for flex children to work properly */
+}
+
+/* When autorun-content is visible, prevent content-area from scrolling */
+.content-area.has-autorun {
+    overflow-y: hidden !important; /* Let autorun-content handle its own scrolling */
+    overflow-x: hidden;
+    /* Ensure it's a flex container for proper child sizing */
+    display: flex;
+    flex-direction: column;
+}
+
+.no-session,
+.empty-state {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    color: var(--color-text-muted);
+    font-size: 16px;
+}
+
+.empty-state-body {
+    max-width: 420px;
+    padding: 24px;
+    text-align: center;
+}
+
+.empty-state-body h2 {
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--color-text-strong);
+    margin-bottom: 8px;
+}
+
+.empty-state-body p {
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--color-text-muted);
+    margin-bottom: 16px;
+}
+
+.session-content {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+.session-header {
+    background: var(--color-surface);
+    border-bottom: 1px solid var(--color-border);
+    padding: 12px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+}
+
+.session-header h2 {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--color-text-strong);
+}
+
+.session-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-left: auto;
+}
+
+.settings-action-group {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.init-error {
+    padding: 20px;
+    color: var(--color-danger-text);
+}
