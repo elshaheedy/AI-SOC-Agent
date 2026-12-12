@@ -1482,7 +1482,9 @@ class ApprovalQueue:
             if associated_notes:
                 request.execution_result["associated_notes"] = associated_notes
             self._mark_archived(request)
-            return self.store.put(request)
+            stored = self.store.put(request)
+            _dead_letter(request)
+            return stored
 
         request.execution_result = result if isinstance(result, dict) else {"result": result}
         if associated_notes:
@@ -1496,11 +1498,24 @@ class ApprovalQueue:
             request.status = RequestStatus.FAILED
             request.error = str(result.get("error") or result.get("message") or "Execution failed")
             self._mark_archived(request)
+            _dead_letter(request)
         else:
             request.status = RequestStatus.EXECUTED
             request.error = None
             self._mark_archived(request)
         return self.store.put(request)
+
+    def retry_failed(self, request_id: str, actor: str = "analyst") -> ApprovalRequest:
+        """Run an approved request again after it failed (from the dead-letter page)."""
+        request = self._require(request_id)
+        if request.status != RequestStatus.FAILED:
+            raise ValueError("Only failed requests can be retried")
+        if not request.decision or request.decision.action != "approve":
+            raise ValueError("Only requests an analyst approved can be retried")
+        request.archived = False
+        request.updated_at = datetime.now()
+        logger.info("Retrying failed request %s (%s) for %s", request.id, request.action_type, actor)
+        return self._execute(request)
 
     def _require(self, request_id: str) -> ApprovalRequest:
         request = self.store.get(request_id)
@@ -1585,3 +1600,41 @@ class ApprovalQueue:
                 continue
             normalized[answer_key] = plan
         return normalized or defaults
+
+
+# --------------------------------------------------------------------------- #
+# Dead letters: failed executions are kept for a person to retry or discard
+# --------------------------------------------------------------------------- #
+
+
+def _dead_letter(request: ApprovalRequest) -> None:
+    try:
+        from ...core.dead_letters import get_store
+
+        get_store().record(
+            "approval_execution",
+            source=f"approval:{request.action_type}",
+            error=request.error or "Execution failed",
+            ref=request.id,
+            payload={"request_id": request.id, "action_type": request.action_type, "title": request.title,
+                     "cluster_id": request.cluster_id},
+        )
+    except Exception as exc:  # the queue must keep working without the DLQ
+        logger.error("Could not record dead letter for %s: %s", request.id, exc)
+
+
+def _retry_approval(letter: Dict[str, Any]) -> Dict[str, Any]:
+    request_id = (letter.get("payload") or {}).get("request_id") or letter.get("ref")
+    request = get_queue().retry_failed(str(request_id))
+    if request.status == RequestStatus.FAILED:
+        return {"success": False, "error": request.error or "Execution failed again"}
+    return {"success": True, "status": request.status.value}
+
+
+def _register_dead_letter_handler() -> None:
+    from ...core.dead_letters import register_retry_handler
+
+    register_retry_handler("approval_execution", _retry_approval)
+
+
+_register_dead_letter_handler()

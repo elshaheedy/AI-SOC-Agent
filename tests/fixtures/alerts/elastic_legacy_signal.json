@@ -1,0 +1,16 @@
+{
+  "_id": "legacy-77",
+  "@timestamp": "2021-06-01T08:00:00Z",
+  "signal": {
+    "status": "closed",
+    "reason": "network event to 45.33.32.156",
+    "rule": {
+      "id": "aaaa-bbbb", "rule_id": "net-001", "name": "Outbound Connection to Rare Port",
+      "severity": "medium", "risk_score": 47,
+      "threat": [{"tactic": {"name": "Command and Control"}, "technique": [{"id": "T1571"}]}]
+    }
+  },
+  "source": {"ip": "10.1.1.5"},
+  "destination": {"ip": "45.33.32.156", "port": 4444},
+  "host": {"name": "srv-db-01"}
+}

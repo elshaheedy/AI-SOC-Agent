@@ -1,0 +1,43 @@
+# Elastic Security detection signals before 8.0 (.siem-signals-*).
+id: elastic_signal_legacy
+vendor: elastic
+source: siem_signal
+priority: 70
+detect:
+  any_of: [signal.rule.id, signal.rule.name]
+fields:
+  id: [_id, signal.parent.id]
+  time:
+    paths: ["@timestamp", signal.original_time]
+    transform: to_datetime
+  title: [signal.rule.name, signal.reason]
+  description: [signal.reason, signal.rule.description]
+  severity:
+    paths: [signal.rule.severity, signal.severity]
+    transform: severity
+  risk_score:
+    paths: [signal.rule.risk_score]
+    transform: number
+  status:
+    paths: [signal.status]
+    transform: status
+  rule.id: [signal.rule.rule_id, signal.rule.id]
+  rule.name: [signal.rule.name]
+  rule.description: [signal.rule.description]
+  mitre.technique_id:
+    paths: [signal.rule.threat.technique.subtechnique.id, signal.rule.threat.technique.id]
+    transform: mitre_id
+  mitre.tactic: [signal.rule.threat.tactic.name]
+entities:
+  host: [host.name, host.hostname]
+  ip:
+    - {path: source.ip, role: src}
+    - {path: destination.ip, role: dst}
+    - {path: host.ip, role: host}
+  user: [user.name]
+  process: [process.name, process.executable]
+  hash: [process.hash.sha256, file.hash.sha256, file.hash.md5]
+  file: [file.path, file.name]
+  domain: [dns.question.name, destination.domain]
+  url: [url.full, url.original]
+text_fields: [message, signal.reason, event.original, process.command_line]

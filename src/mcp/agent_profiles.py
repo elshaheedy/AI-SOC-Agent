@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
 
 from ..core.errors import IntegrationError
+from ..core.fsutil import atomic_write_json
 
 
 @dataclass
@@ -206,8 +207,7 @@ class AgentProfileManager:
         # Ensure config directory exists
         os.makedirs(os.path.dirname(self.config_path), exist_ok=True)
         
-        with open(self.config_path, "w") as f:
-            json.dump(config, f, indent=2)
+        atomic_write_json(self.config_path, config)
     
     def get_profile(self, agent_id: str) -> Optional[AgentProfile]:
         """Get agent profile by ID."""

@@ -296,8 +296,27 @@ class IdentityVerifyHandler:
         }
 
 
+class UpstreamMCPCallHandler:
+    """Run an approved call on an upstream MCP server, exactly as requested."""
+
+    def execute(self, request: ApprovalRequest, clients: ClientBundle) -> Dict[str, Any]:
+        _require(request, "connector_id", "tool")
+        from ...mcp.upstream.broker import get_broker, prefixed_name
+
+        payload = request.payload
+        name = payload.get("tool_name") or prefixed_name(str(payload["connector_id"]), str(payload["tool"]))
+        broker = get_broker()
+        if not broker.owns(name):
+            broker.refresh(str(payload["connector_id"]))
+        if not broker.owns(name):
+            return _missing("mcp_upstream", f"Tool {payload['tool']} is no longer offered by {payload['connector_id']}.")
+        arguments = payload.get("arguments") if isinstance(payload.get("arguments"), dict) else {}
+        return broker.call_direct(name, arguments)
+
+
 HANDLERS: Dict[str, ActionHandler] = {
     "close_alert": CloseAlertHandler(),
+    "upstream_mcp_call": UpstreamMCPCallHandler(),
     "add_alert_note": AddAlertNoteHandler(),
     "identity_verify": IdentityVerifyHandler(),
     "isolate_endpoint": StubHandler(

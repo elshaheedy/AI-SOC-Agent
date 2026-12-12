@@ -32,8 +32,8 @@
     ]
   },
   "edr": {
-    "edr_type": "velociraptor",
-    "base_url": "https://velociraptor.example.com:8000",
+    "edr_type": "elastic_defend",
+    "base_url": "https://kibana.example.com:5601",
     "api_key": "your-edr-api-key-here",
     "timeout_seconds": 30
   },
@@ -147,6 +147,10 @@
     "password": "",
     "session_secret": "",
     "session_ttl_seconds": 43200
+  },
+  "connectors": [],
+  "health": {
+    "_comment": "Connector heartbeats run every heartbeat_seconds (0 turns them off). /metrics needs SAMIGPT_METRICS_TOKEN or a console session.",
+    "heartbeat_seconds": 300
   }
 }
-

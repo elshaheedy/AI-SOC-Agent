@@ -13,6 +13,7 @@ import requests
 
 from ...core.errors import IntegrationError
 from ...core.logging import get_logger
+from ...core.resilience import call_with_retry, effective_timeout
 
 logger = get_logger("sami.integrations.netbox.http")
 
@@ -56,12 +57,16 @@ class NetBoxHttpClient:
         url = self._url(path)
         try:
             logger.debug("NetBox GET %s params=%s", url, params)
-            response = requests.get(
-                url,
-                headers=self._headers(),
-                params=params or {},
-                timeout=self.timeout_seconds,
-                verify=self.verify_ssl,
+            response = call_with_retry(
+                lambda: requests.get(
+                    url,
+                    headers=self._headers(),
+                    params=params or {},
+                    timeout=effective_timeout(self.timeout_seconds),
+                    verify=self.verify_ssl,
+                ),
+                url=url,
+                method="GET",
             )
             if response.status_code in {401, 403}:
                 raise IntegrationError(

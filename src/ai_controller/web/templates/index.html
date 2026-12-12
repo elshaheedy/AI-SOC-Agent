@@ -40,6 +40,7 @@
         <link rel="stylesheet" href="/static/css/overview.css?v=5">
         <link rel="stylesheet" href="/static/css/pages.css?v=4">
         <link rel="stylesheet" href="/static/css/detections.css?v=5">
+        <link rel="stylesheet" href="/static/css/connectors.css?v=1">
     </head>
 <body>
     <div class="container">
@@ -127,6 +128,9 @@
                     <button type="button" id="nav-integrations" class="nav-item" data-nav="settings" data-settings-page="integrations">
                         <span class="nav-label">Integrations</span>
                     </button>
+                    <button type="button" id="nav-connectors" class="nav-item" data-nav="connectors">
+                        <span class="nav-label">Connector Hub</span>
+                    </button>
                 </div>
                 <div class="sidebar-group">
                     <div class="sidebar-header">
@@ -134,6 +138,9 @@
                     </div>
                     <button type="button" id="nav-cost" class="nav-item" data-nav="cost">
                         <span class="nav-label">Cost</span>
+                    </button>
+                    <button type="button" id="nav-health" class="nav-item" data-nav="health">
+                        <span class="nav-label">Health</span>
                     </button>
                     <button type="button" id="nav-audit" class="nav-item" data-nav="audit">
                         <span class="nav-label">Audit</span>
@@ -312,6 +319,91 @@
                                     </div>
                                     <article id="reports-doc" class="library-doc markdown-content"></article>
                                 </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="connectors-content" class="page-content" style="display: none;">
+                        <div class="session-header page-header">
+                            <div class="page-heading">
+                                <h2>Connector Hub</h2>
+                                <p class="page-caption">Add Splunk, Elastic and MCP servers, test them before saving, and check how their alerts parse.</p>
+                            </div>
+                            <div class="session-actions">
+                                <button type="button" id="hub-refresh-btn" class="btn btn-secondary btn-sm">Refresh</button>
+                            </div>
+                        </div>
+                        <div class="page-body" id="hub-body">
+                            <p id="hub-status" class="page-status" role="status" aria-live="polite" hidden></p>
+                            <div class="hub-grid">
+                                <section class="settings-card" aria-labelledby="hub-list-title">
+                                    <h3 id="hub-list-title">Connectors</h3>
+                                    <div id="hub-list" class="hub-list"></div>
+                                </section>
+                                <section class="settings-card" aria-labelledby="hub-editor-title">
+                                    <h3 id="hub-editor-title">Add a connector</h3>
+                                    <div class="hub-row">
+                                        <label for="hub-template">Start from</label>
+                                        <select id="hub-template"></select>
+                                    </div>
+                                    <p id="hub-template-help" class="hub-help"></p>
+                                    <textarea id="hub-editor" class="hub-editor" spellcheck="false" aria-label="Connector settings (JSON)"></textarea>
+                                    <p class="hub-help">Secrets can be references: <code>env:NAME</code>, <code>file:/path</code>, <code>vault:path#key</code>, <code>local:name</code>. A masked value keeps the stored secret.</p>
+                                    <div class="hub-row">
+                                        <button type="button" id="hub-test-btn" class="btn btn-secondary btn-sm">Test connection</button>
+                                        <button type="button" id="hub-save-btn" class="btn btn-primary btn-sm">Save</button>
+                                        <button type="button" id="hub-new-btn" class="btn btn-secondary btn-sm">New</button>
+                                    </div>
+                                    <div id="hub-result" aria-live="polite"></div>
+                                </section>
+                                <section class="settings-card" style="grid-column: 1 / -1;" aria-labelledby="hub-preview-title">
+                                    <h3 id="hub-preview-title">Alert parser preview</h3>
+                                    <p class="hub-help">Paste one alert (JSON), several (JSON array or one per line), a search response, or plain text. Nothing is saved or sent anywhere.</p>
+                                    <textarea id="hub-sample" class="hub-editor" style="min-height: 160px;" spellcheck="false" aria-label="Sample alert"></textarea>
+                                    <div class="hub-row">
+                                        <label for="hub-mapping">Mapping</label>
+                                        <select id="hub-mapping"><option value="">Detect automatically</option></select>
+                                        <button type="button" id="hub-preview-btn" class="btn btn-primary btn-sm">Preview</button>
+                                    </div>
+                                    <div id="hub-preview" aria-live="polite"></div>
+                                </section>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="health-content" class="page-content" style="display: none;">
+                        <div class="session-header page-header">
+                            <div class="page-heading">
+                                <h2>Health</h2>
+                                <p class="page-caption">Connector heartbeats, circuit breakers, missing secrets, and work that failed and waits for you.</p>
+                            </div>
+                            <div class="session-actions">
+                                <button type="button" id="health-beat-btn" class="btn btn-secondary btn-sm">Check connectors now</button>
+                                <button type="button" id="health-refresh-btn" class="btn btn-secondary btn-sm">Refresh</button>
+                            </div>
+                        </div>
+                        <div class="page-body" id="health-body">
+                            <p id="health-status" class="page-status" role="status" aria-live="polite" hidden></p>
+                            <div class="hub-grid">
+                                <section class="settings-card" aria-labelledby="health-connectors-title">
+                                    <h3 id="health-connectors-title">Connectors</h3>
+                                    <div id="health-connectors"></div>
+                                </section>
+                                <section class="settings-card" aria-labelledby="health-breakers-title">
+                                    <h3 id="health-breakers-title">Circuit breakers and secrets</h3>
+                                    <div id="health-breakers"></div>
+                                </section>
+                                <section class="settings-card" style="grid-column: 1 / -1;" aria-labelledby="health-dlq-title">
+                                    <h3 id="health-dlq-title">Failed work (dead letters)</h3>
+                                    <div class="hub-row">
+                                        <label for="health-dlq-filter">Show</label>
+                                        <select id="health-dlq-filter">
+                                            <option value="open">Open</option>
+                                            <option value="retried">Retried</option>
+                                            <option value="discarded">Discarded</option>
+                                            <option value="all">All</option>
+                                        </select>
+                                    </div>
+                                    <div id="health-dlq"></div>
+                                </section>
                             </div>
                         </div>
                     </div>
@@ -1291,6 +1383,8 @@
     <script src="/static/audit.js?v=1"></script>
     <script src="/static/operators.js?v=1"></script>
     <script src="/static/detections.js?v=6"></script>
+    <script src="/static/connectors.js?v=1"></script>
+    <script src="/static/health.js?v=1"></script>
     
     <!-- Main application (depends on all modules) -->
     <script src="/static/settings.js?v=7"></script>
@@ -1298,7 +1392,7 @@
     <script src="/static/netbox_settings.js?v=1"></script>
     <script src="/static/integrations_settings.js?v=6"></script>
     <script src="/static/theme.js?v=1"></script>
-    <script src="/static/app.js?v=27"></script>
+    <script src="/static/app.js?v=29"></script>
 </body>
 </html>
 

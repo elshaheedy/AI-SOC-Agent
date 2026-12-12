@@ -210,8 +210,7 @@ SamiGPT/
 │   │   └── eng/              # Engineering board integrations
 │   ├── llm/              # Pluggable LLM providers (Cursor, OpenAI, OpenRouter, Open WebUI, custom)
 │   ├── mcp/              # MCP server, HTTP transport, supervisor, runbooks
-│   ├── orchestrator/     # Workflow orchestration
-│   └── web/              # Legacy integration config UI
+│   └── orchestrator/     # Workflow orchestration
 ├── app.py                # Process entry point inside the Compose image
 ├── onboarding/           # Docker Compose wizard (ports 18081 and 18082)
 ├── run_books/            # SOC tier runbooks and workflows
@@ -244,6 +243,58 @@ See `config.json.example` for the complete configuration schema. Key sections:
 - `mcp`: HTTP MCP listener host/port and auto-start
 - `web`: Console username and password. The wizard hashes the password with Argon2id. A plaintext password is not accepted.
 - `logging`: Logging configuration
+- `connectors`: one list for new integrations (Splunk REST, Splunk MCP, any upstream MCP server)
+
+### Connectors
+
+Each entry has an `id`, a `kind` (`siem`, `mcp_upstream`, `case`, `edr`, `cti`), a `vendor`, and vendor settings:
+
+```json
+"connectors": [
+  {"id": "splunk-prod", "kind": "siem", "vendor": "splunk", "mode": "rest",
+   "base_url": "https://splunk.example:8089", "auth": {"token": "env:SPLUNK_TOKEN"}, "indexes": "main,security"},
+  {"id": "splunk-mcp", "kind": "mcp_upstream", "vendor": "splunk",
+   "url": "https://splunk.example:8089/services/mcp", "auth": {"token": "vault:secret/data/soc#splunk_mcp"},
+   "read_only_tools": ["splunk_run_query", "splunk_get_indexes"]},
+  {"id": "splunk-cloud", "kind": "siem", "vendor": "splunk", "mode": "mcp", "mcp_connector": "splunk-mcp"}
+]
+```
+
+- A Splunk `siem` connector becomes a SIEM client next to your Elastic clusters, so `siem_get_alerts`, `siem_run_query` and the approval queue work against it. `mode: mcp` runs searches through the Splunk MCP Server; updating notables still needs `mode: rest`.
+- An `mcp_upstream` connector adds that server's tools as `<id>__<tool>`. Tools in `read_only_tools` (or annotated read-only by the server when the list is absent) run directly; every other call waits for analyst approval in Requests. The Splunk MCP Server needs its encrypted MCP token, not a REST token.
+- The legacy `elastic`, `thehive` and `iris` sections keep working. `python -m src.core.connectors migrate --dry-run` shows what would be copied into `connectors`; `migrate` copies them (secret references stay references) and keeps the legacy sections. `python -m src.core.connectors validate` checks every entry.
+
+### Health, metrics and failed work
+
+| Endpoint | Auth | Purpose |
+| --- | --- | --- |
+| `GET /healthz` | none | liveness: the process answers |
+| `GET /readyz` | none | readiness: setup finished, config readable, `data/` writable (503 otherwise) |
+| `GET /metrics` | `Authorization: Bearer $SAMIGPT_METRICS_TOKEN` or a console session | Prometheus text: connector requests, latency, retries, circuit breakers, heartbeats, tool calls, dead letters, unresolved secret references |
+| `GET /api/health` | session | heartbeats, circuit breakers, unresolved secret references, upstream MCP connectors |
+
+Connector heartbeats run each connector's health probe every `health.heartbeat_seconds` (default 300; 0 turns them off) while the MCP server runs. An approved action that fails is kept as a dead letter on the **Health** page, where an analyst can retry or discard it. Nothing is retried automatically.
+
+### Keeping secrets out of config.json
+
+Any secret field (`api_key`, `api_token`, `password`, `session_secret`, ...) can hold a reference instead of the value:
+
+| Reference | Reads from |
+| --- | --- |
+| `env:SPLUNK_TOKEN` | the environment variable |
+| `file:/run/secrets/splunk_token` | a file, trailing newline stripped (Docker and Kubernetes secrets) |
+| `vault:secret/data/soc/splunk#token` | HashiCorp Vault KV v2 or v1, using `VAULT_ADDR` and `VAULT_TOKEN` (or `VAULT_TOKEN_FILE`) |
+| `local:splunk_token` | the encrypted local store in `data/secrets.enc` |
+
+The console and MCP server resolve references when they read config. Saving a settings page keeps the reference on disk. New `config.json` and `.env` files are created owner-only (0600), and every write is atomic.
+
+```bash
+python -m src.core.secret_store set splunk_token        # prompts for the value
+python -m src.core.secret_store migrate --dry-run       # list plaintext secrets in config.json
+python -m src.core.secret_store migrate                 # move them into the local store
+```
+
+The local store key is `SAMIGPT_SECRETS_KEY` or the file `data/secrets.key`. Keep that key off any backup that also holds `data/secrets.enc`. On startup, SamiGPT logs a warning that names every secret still stored in plain text.
 
 ## Logging
 
@@ -276,12 +327,19 @@ src/integrations/case_management/new_vendor/
 ### Running Tests
 
 ```bash
-# Run all tests
-pytest tests/
+pip install -r requirements-dev.txt
+
+# Run all tests. pytest.ini blocks network access, so the suite runs offline.
+pytest
 
 # Run specific integration tests
 pytest tests/integrations/case_management/
+
+# Tests marked `live` reach real services and are skipped by default
+pytest -m live
 ```
+
+Scripts that act on real services (clearing alerts, deleting cases) live in `scripts/live/`.
 
 ### Git hooks / secret scanning
 

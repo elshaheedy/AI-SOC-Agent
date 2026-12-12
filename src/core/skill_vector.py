@@ -137,6 +137,10 @@ CASE_SKILLS: Tuple[str, ...] = (
 )
 
 SIEM_SKILLS: Tuple[str, ...] = (
+    "siem_get_alerts",
+    "siem_get_alert",
+    "siem_run_query",
+    "siem_connector_health",
     "search_security_events",
     "get_file_report",
     "get_file_behavior_summary",

@@ -16,6 +16,9 @@ websockets>=12.0
 cryptography>=42.0.0
 argon2-cffi>=23.1.0
 
+# Alert normalization mappings (src/normalize/mappings/*.yaml)
+PyYAML>=6.0
+
 # Optional: For async support in the future
 # aiohttp>=3.9.0
 

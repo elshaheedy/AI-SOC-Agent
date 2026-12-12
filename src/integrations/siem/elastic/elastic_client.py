@@ -23,6 +23,7 @@ from ....api.siem import (
 from ....core.config import SamiConfig
 from ....core.errors import IntegrationError
 from ....core.logging import get_logger
+from .capabilities import ElasticCapabilities
 from .elastic_http import ElasticHttpClient
 
 
@@ -53,11 +54,13 @@ _AGENT_ID_RE = re.compile(
 )
 
 
-class ElasticSIEMClient:
+class ElasticSIEMClient(ElasticCapabilities):
     """
     SIEM client backed by Elasticsearch/Elastic SIEM.
     
     This implementation uses Elasticsearch query DSL for searching security events.
+    The vendor-neutral capability methods (get_alerts, set_status, run_query,
+    probe) come from :class:`ElasticCapabilities`.
     """
 
     def __init__(

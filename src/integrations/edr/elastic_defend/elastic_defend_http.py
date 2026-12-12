@@ -18,6 +18,7 @@ import requests
 
 from ....core.errors import IntegrationError
 from ....core.logging import get_logger
+from ....core.resilience import call_with_retry, effective_timeout
 
 
 logger = get_logger("sami.integrations.elastic_defend.http")
@@ -126,14 +127,18 @@ class ElasticDefendHttpClient:
             if json_data:
                 logger.debug(f"  JSON payload: {json.dumps(json_data)[:200]}...")
 
-            response = requests.request(
-                method=method,
+            response = call_with_retry(
+                lambda: requests.request(
+                    method=method,
+                    url=url,
+                    headers=headers,
+                    json=json_data,
+                    params=params,
+                    timeout=effective_timeout(self.timeout_seconds),
+                    verify=self.verify_ssl,
+                ),
                 url=url,
-                headers=headers,
-                json=json_data,
-                params=params,
-                timeout=self.timeout_seconds,
-                verify=self.verify_ssl,
+                method=method,
             )
 
             logger.debug(f"Elastic Defend response status: {response.status_code}")

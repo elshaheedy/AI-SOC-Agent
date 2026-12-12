@@ -137,7 +137,61 @@ def _init_siem_clients(config: SamiConfig, mcp_logger: logging.Logger):
             mcp_logger.info("Elastic SIEM client initialized from legacy config")
         except Exception as e:
             mcp_logger.error("Failed to initialize Elastic SIEM client: %s", e, exc_info=True)
+    for connector_id, client in _init_connector_siem_clients(mcp_logger).items():
+        if connector_id in clients:
+            mcp_logger.warning("SIEM connector %s skipped: id already used by an Elastic cluster", connector_id)
+            continue
+        clients[connector_id] = client
+        if default_client is None:
+            default_client, default_id = client, connector_id
     return clients, default_id, default_client
+
+
+def build_splunk_client(entry: dict, all_connectors: Optional[list] = None):
+    """SplunkSIEMClient for a ``kind: siem, vendor: splunk`` connector (REST or MCP mode)."""
+    from ..integrations.siem.splunk import SplunkSIEMClient
+    from ..integrations.siem.splunk.mcp_transport import SplunkMCPTransport
+    from ..mcp.upstream.client import build_client
+
+    mode = str(entry.get("mode") or "rest").lower()
+    if mode != "mcp":
+        return SplunkSIEMClient.from_settings(entry)
+    mcp_config = entry.get("mcp") if isinstance(entry.get("mcp"), dict) else None
+    if mcp_config is None:
+        ref = entry.get("mcp_connector")
+        mcp_config = next((c for c in (all_connectors or []) if c.get("id") == ref), None)
+        if mcp_config is None:
+            raise ValueError(f"Splunk connector {entry.get('id')}: mcp_connector {ref!r} not found")
+    mcp_config = {"id": f"{entry.get('id')}-mcp", **mcp_config}
+    transport = SplunkMCPTransport(build_client(mcp_config), query_tool=entry.get("query_tool"))
+    return SplunkSIEMClient.from_settings(entry, transport=transport)
+
+
+def _init_connector_siem_clients(mcp_logger: logging.Logger) -> dict:
+    """SIEM clients for entries in the ``connectors`` list (Splunk today)."""
+    from ..core.connectors import load_connectors
+
+    try:
+        connectors = load_connectors()
+    except Exception as e:
+        mcp_logger.error("Could not read connectors: %s", e)
+        return {}
+    clients = {}
+    for entry in connectors:
+        if entry.get("kind") != "siem" or entry.get("enabled", True) is False:
+            continue
+        connector_id = str(entry.get("id") or "")
+        if entry.get("vendor") != "splunk":
+            if entry.get("vendor") != "elastic":
+                mcp_logger.warning("SIEM connector %s: vendor %r is not supported", connector_id, entry.get("vendor"))
+            continue
+        try:
+            clients[connector_id] = build_splunk_client(entry, connectors)
+            mcp_logger.info("Splunk SIEM client initialized for connector %s (%s mode)", connector_id,
+                            entry.get("mode") or "rest")
+        except Exception as e:
+            mcp_logger.error("Failed to initialize Splunk connector %s: %s", connector_id, e)
+    return clients
 
 
 def _init_edr_client(config: SamiConfig, mcp_logger: logging.Logger):

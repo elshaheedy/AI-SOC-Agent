@@ -1,0 +1,58 @@
+# Last resort for payloads no other mapping recognises: common field names
+# across SIEMs, EDRs and webhook tools, plus text extraction.
+id: generic
+vendor: unknown
+source: generic
+priority: 0
+# Also match fields nested under vendor wrappers ("alert.name") by path suffix.
+deep_search: true
+detect:
+  any_of: []
+fields:
+  id: [id, alert_id, uuid, event_id, _id, uid, detection_id, incident_id]
+  time:
+    paths: ["@timestamp", timestamp, time, _time, created_at, createdAt, event_time, date, detect_time]
+    transform: to_datetime
+  title: [title, name, alert_name, rule_name, rule, signature, summary, subject, message]
+  description: [description, details, reason, message, summary]
+  severity:
+    paths: [severity, severity_id, priority, level, urgency, criticality]
+    transform: severity
+  risk_score:
+    paths: [risk_score, score, risk]
+    transform: number
+  status:
+    paths: [status, state, workflow_status]
+    transform: status
+  rule.id: [rule_id, rule.id, detection_rule_id]
+  rule.name: [rule_name, rule.name, rule]
+  mitre.technique_id:
+    paths: [mitre_technique_id, technique_id, mitre.technique.id, tags]
+    transform: mitre_id
+entities:
+  host_or_ip:
+    - {path: host, role: host}
+    - {path: hostname, role: host}
+    - {path: computer, role: host}
+    - {path: device, role: host}
+    - {path: src, role: src}
+    - {path: dest, role: dst}
+    - {path: dst, role: dst}
+  host: [host.name, device.hostname, computer_name]
+  ip:
+    - {path: src_ip, role: src}
+    - {path: source_ip, role: src}
+    - {path: source.ip, role: src}
+    - {path: dest_ip, role: dst}
+    - {path: dst_ip, role: dst}
+    - {path: destination_ip, role: dst}
+    - {path: destination.ip, role: dst}
+    - {path: ip, role: host}
+  user: [user, username, user_name, user.name, account, src_user]
+  process: [process, process_name, process.name, image]
+  hash: [hash, sha256, sha1, md5, file_hash, file.hash.sha256]
+  file: [file, file_name, file_path, filename]
+  domain: [domain, query, dns_query, fqdn]
+  url: [url]
+  email: [email, sender, recipient]
+text_fields: [message, description, details, raw, _raw, reason]

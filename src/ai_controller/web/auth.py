@@ -30,6 +30,10 @@ logger = get_logger("sami.web.auth")
 
 COOKIE_NAME = "sami_session"
 PUBLIC_PATHS = frozenset({"/login", "/api/auth/login", "/api/auth/status"})
+# Probes for load balancers, Kubernetes and Prometheus. They reveal no
+# configuration; /metrics checks its own bearer token (SAMIGPT_METRICS_TOKEN)
+# or a signed-in session inside the route.
+PROBE_PATHS = frozenset({"/healthz", "/readyz", "/metrics"})
 SETUP_PAGE = "/setup"
 SETUP_STATIC_PATHS = frozenset({"/static/setup.js", "/static/css/setup.css"})
 # Reachable without a session only while no console password exists.
@@ -377,6 +381,8 @@ class AuthMiddleware(BaseHTTPMiddleware):
         user = current_user(request)
         if user:
             request.state.user = user
+            return await call_next(request)
+        if path in PROBE_PATHS:
             return await call_next(request)
 
         if setup_required():

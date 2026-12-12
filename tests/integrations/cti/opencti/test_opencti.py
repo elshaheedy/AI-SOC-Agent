@@ -35,7 +35,8 @@ class TestOpenCTIHttpClient:
         assert client.api_key == "test-api-key"
         assert client.timeout_seconds == 30
         assert client.verify_ssl is False
-        assert client.graphql_endpoint == "https://opencti.example.com/graphql"
+        assert client.graphql_endpoint == "https://opencti.example.com/api/graphql"
+        assert client.graphql_endpoint_fallback == "https://opencti.example.com/graphql"
         print("✓ test_init: PASSED")
     
     def test_init_strips_trailing_slash(self):
@@ -46,7 +47,7 @@ class TestOpenCTIHttpClient:
             timeout_seconds=30,
         )
         assert client.base_url == "https://opencti.example.com"
-        assert client.graphql_endpoint == "https://opencti.example.com/graphql"
+        assert client.graphql_endpoint == "https://opencti.example.com/api/graphql"
         print("✓ test_init_strips_trailing_slash: PASSED")
     
     def test_get_hash_type(self):
@@ -83,13 +84,13 @@ class TestOpenCTIHttpClient:
         mock_response = Mock()
         mock_response.json.return_value = {
             "data": {
-                "hashes": {
+                "stixCyberObservables": {
                     "edges": [
                         {
                             "node": {
                                 "id": "hash-123",
-                                "value": "abc123def456",
-                                "algorithm": "SHA256",
+                                "observable_value": "abc123def456",
+                                "entity_type": "StixFile",
                                 "indicators": {
                                     "edges": [
                                         {
@@ -159,11 +160,11 @@ class TestOpenCTIHttpClient:
         # Verify API call
         mock_post.assert_called_once()
         call_args = mock_post.call_args
-        assert call_args[0][0] == "https://opencti.example.com/graphql"
+        assert call_args[0][0] == "https://opencti.example.com/api/graphql"
         assert "query" in call_args[1]["json"]
-        assert "variables" in call_args[1]["json"]
-        assert call_args[1]["json"]["variables"]["hashValue"] == "abc123def456"
-        assert call_args[1]["json"]["variables"]["hashAlgorithm"] == "SHA256"
+        filters = {f["key"]: f["values"] for f in call_args[1]["json"]["variables"]["filters"]}
+        assert filters["observable_value"] == ["abc123def456"]
+        assert filters["entity_type"] == ["File-SHA256"]
         assert call_args[1]["timeout"] == 30
         assert "Authorization" in call_args[1]["headers"]
         assert call_args[1]["headers"]["Authorization"] == "Bearer test-api-key"
@@ -197,7 +198,7 @@ class TestOpenCTIHttpClient:
         """Test that hash value whitespace is stripped."""
         mock_response = Mock()
         mock_response.json.return_value = {
-            "data": {"hashes": {"edges": []}}
+            "data": {"stixCyberObservables": {"edges": []}}
         }
         mock_response.raise_for_status = Mock()
         mock_post.return_value = mock_response
@@ -210,7 +211,8 @@ class TestOpenCTIHttpClient:
 
         call_args = mock_post.call_args
         variables = call_args[1]["json"]["variables"]
-        assert variables["hashValue"] == "abc123"
+        values = {f["key"]: f["values"] for f in variables["filters"]}
+        assert values["observable_value"] == ["abc123"]
         print("✓ test_lookup_hash_strips_whitespace: PASSED")
     
     @patch("src.integrations.cti.opencti.opencti_http.requests.post")
@@ -259,6 +261,9 @@ class TestOpenCTIHttpClient:
     def test_lookup_hash_http_error(self, mock_post):
         """Test HTTP error handling."""
         mock_response = Mock()
+        mock_response.status_code = 401
+        mock_response.headers = {"content-type": "application/json"}
+        mock_response.text = '{"detail": "Unauthorized"}'
         mock_response.json.return_value = {"detail": "Unauthorized"}
         mock_response.raise_for_status.side_effect = requests.exceptions.HTTPError(
             "401 Unauthorized", response=mock_response
@@ -282,7 +287,7 @@ class TestOpenCTIHttpClient:
         """Test SSL verification setting."""
         mock_response = Mock()
         mock_response.json.return_value = {
-            "data": {"hashes": {"edges": []}}
+            "data": {"stixCyberObservables": {"edges": []}}
         }
         mock_response.raise_for_status = Mock()
         mock_post.return_value = mock_response

@@ -36,6 +36,7 @@ from urllib.parse import urlparse
 from uuid import uuid4
 
 from .config import ElasticConfig
+from .secret_refs import resolve_refs
 from .config_storage import get_section, load_raw_config, update_raw_section
 from .errors import IntegrationError
 from .logging import get_logger
@@ -257,7 +258,7 @@ def registry_from_section(section: Optional[Dict[str, Any]]) -> ElasticClusterRe
 def load_registry(config_path: Optional[str] = None) -> ElasticClusterRegistry:
     raw = load_raw_config(config_path) if config_path else get_section("elastic", {})
     if config_path:
-        raw = (raw or {}).get("elastic", {})
+        raw = resolve_refs((raw or {}).get("elastic", {}))
     return registry_from_section(raw if isinstance(raw, dict) else {})
 
 

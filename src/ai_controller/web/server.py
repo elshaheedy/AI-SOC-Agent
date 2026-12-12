@@ -41,6 +41,8 @@ from .routes_audit import router as audit_router
 from .routes_operators import router as operators_router
 from .routes_setup import router as setup_router
 from .routes_detections import router as detections_router
+from .routes_connectors import router as connectors_router
+from .routes_health import router as health_router
 
 logger = get_logger("sami.ai_controller.web.server")
 
@@ -73,6 +75,14 @@ def _install_reload_cancel_filter() -> None:
         uvicorn_logger.addFilter(_ReloadCancelledErrorFilter())
 
 
+def _clear_pending_cancel(task: "Optional[asyncio.Task]") -> None:
+    """Undo pending cancel requests (Python 3.11+; 3.10 has no Task.cancelling)."""
+    if task is None or not hasattr(task, "cancelling"):
+        return
+    while task.cancelling():
+        task.uncancel()
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     """
@@ -94,8 +104,7 @@ async def lifespan(_app: FastAPI):
         task = asyncio.current_task()
         if task is not None:
             # Allow Starlette to send lifespan.shutdown.complete after we exit.
-            while task.cancelling():
-                task.uncancel()
+            _clear_pending_cancel(task)
     finally:
         if cancelled:
             _web_shutdown_sync()
@@ -105,9 +114,7 @@ async def lifespan(_app: FastAPI):
             except asyncio.CancelledError:
                 _web_shutdown_sync()
                 task = asyncio.current_task()
-                if task is not None:
-                    while task.cancelling():
-                        task.uncancel()
+                _clear_pending_cancel(task)
 
 
 # Create FastAPI app
@@ -137,6 +144,8 @@ app.include_router(audit_router)
 app.include_router(operators_router)
 app.include_router(setup_router)
 app.include_router(detections_router)
+app.include_router(connectors_router)
+app.include_router(health_router)
 
 # Initialize components
 executor: Optional[AgentExecutor] = None
@@ -1011,6 +1020,12 @@ async def _web_startup():
 
     if MCP_AUTO_START:
         mcp_start_task = asyncio.create_task(_start_mcp_background())
+        try:
+            from ...core.heartbeat import get_monitor
+
+            get_monitor().start()
+        except Exception:
+            logger.warning("Connector heartbeats not started", exc_info=True)
 
 
 async def _start_mcp_background() -> None:
@@ -1047,6 +1062,12 @@ def _web_shutdown_sync() -> None:
     if autorun_scheduler_task and not autorun_scheduler_task.done():
         autorun_scheduler_task.cancel()
     autorun_scheduler_task = None
+    try:
+        from ...core.heartbeat import get_monitor
+
+        get_monitor().stop()
+    except Exception:
+        logger.debug("Heartbeat monitor stop failed", exc_info=True)
     try:
         from ...mcp.supervisor import get_supervisor
 

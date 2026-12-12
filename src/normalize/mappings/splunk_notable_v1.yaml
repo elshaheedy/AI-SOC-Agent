@@ -1,0 +1,54 @@
+# Splunk Enterprise Security notable events (index=notable / `notable` macro),
+# as returned by the search REST API (JSON rows, multivalue fields as lists).
+id: splunk_notable_v1
+vendor: splunk
+source: es_notable
+priority: 75
+detect:
+  any_of: [event_id, rule_id, search_name, orig_sid]
+  all_of: []
+fields:
+  id: [event_id, rule_id, _cd, orig_sid]
+  time:
+    paths: [_time, orig_time, info_max_time]
+    transform: to_datetime
+  title: [rule_title, rule_name, search_name, signature]
+  description: [rule_description, description, signature]
+  severity:
+    paths: [urgency, severity]
+    transform: severity
+  risk_score:
+    paths: [risk_score]
+    transform: number
+  status:
+    paths: [status_label, status]
+    transform: status
+  rule.id: [savedsearch_name, search_name, source]
+  rule.name: [rule_name, search_name]
+  rule.description: [rule_description]
+  mitre.technique_id:
+    paths: [annotations.mitre_attack.mitre_technique_id, annotations.mitre_attack, mitre_technique_id]
+    transform: mitre_id
+  mitre.tactic: [annotations.mitre_attack.mitre_tactic, mitre_tactic]
+entities:
+  host_or_ip:
+    - {path: dest, role: dst}
+    - {path: src, role: src}
+    - {path: dvc, role: device}
+    - {path: orig_host, role: host}
+    - {path: host, role: host}
+  host: [dest_nt_host, src_nt_host, dest_host, src_host, ComputerName]
+  ip:
+    - {path: src_ip, role: src}
+    - {path: dest_ip, role: dst}
+  user:
+    - {path: user, role: actor}
+    - {path: src_user, role: actor}
+    - {path: dest_user, role: target}
+  process: [process_name, process, parent_process_name]
+  hash: [file_hash, process_hash, hash, sha256, md5]
+  file: [file_path, file_name]
+  domain: [dest_dns, query, url_domain]
+  url: [url]
+  email: [sender, recipient]
+text_fields: [_raw, description, rule_description, signature]

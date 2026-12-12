@@ -102,6 +102,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     config = load_config_from_file()
     configure_logging(config.logging if config.logging else None)
 
+    from src.core.config_storage import load_raw_config
+    from src.core.secret_refs import warn_plaintext_secrets
+
+    warn_plaintext_secrets(load_raw_config())
+
     starting_setup = setup_required()
     if not starting_setup:
         try:

@@ -127,10 +127,18 @@ def _record_from_file(path: Path) -> Optional[Dict[str, Any]]:
     }
 
 
+def _is_dir(path: Path) -> bool:
+    """is_dir() that treats an unreadable parent (for example /root as non-root) as missing."""
+    try:
+        return path.is_dir()
+    except OSError:
+        return False
+
+
 def _load_index(force: bool = False) -> List[Dict[str, Any]]:
     directory = rules_dir()
     try:
-        mtime = directory.stat().st_mtime if directory.is_dir() else None
+        mtime = directory.stat().st_mtime if _is_dir(directory) else None
     except OSError:
         mtime = None
     cached_path = _INDEX_CACHE.get("path")
@@ -142,7 +150,7 @@ def _load_index(force: bool = False) -> List[Dict[str, Any]]:
     ):
         return _INDEX_CACHE["records"]
     records: List[Dict[str, Any]] = []
-    if directory.is_dir():
+    if _is_dir(directory):
         for path in sorted(directory.glob("*.json")):
             if path.name == "suggested_fields.json":
                 # Shared suggestion catalog for Alerts. Indexing it would
