@@ -129,3 +129,14 @@ def _default_response_mode(monkeypatch):
 def approval_mode(monkeypatch):
     """Run a test with response actions allowed through the approval queue."""
     monkeypatch.setenv("SAMIGPT_RESPONSE_MODE", "approval")
+
+
+@pytest.fixture(autouse=True)
+def _isolated_case_store(tmp_path_factory, monkeypatch):
+    """Every test gets its own empty case folder."""
+    from src.cases import store as case_store
+
+    folder = tmp_path_factory.mktemp("cases")
+    monkeypatch.setenv("SAMIGPT_CASES_DIR", str(folder))
+    case_store.reset_store(folder)
+    yield
