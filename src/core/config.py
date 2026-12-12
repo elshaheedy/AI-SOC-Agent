@@ -58,7 +58,7 @@ class EDRConfig:
     Configuration for EDR integration (generic, can be Velociraptor, CrowdStrike, Elastic Defend, etc.).
     """
 
-    edr_type: str  # e.g., "velociraptor", "crowdstrike", "elastic_defend"
+    edr_type: str  # only "elastic_defend" has a client today
     base_url: str
     api_key: str
     timeout_seconds: int = 30

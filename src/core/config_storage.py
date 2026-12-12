@@ -38,6 +38,17 @@ from .config import (
 from .errors import ConfigError
 
 
+from .fsutil import atomic_write_json, atomic_write_text
+
+# config.json and .env hold API keys: new files are created owner-only.
+_SECRET_FILE_MODE = 0o600
+
+
+def _secret_mode(path: Path):
+    """0600 for a new file; an existing file keeps the permissions the operator set."""
+    return None if Path(path).exists() else _SECRET_FILE_MODE
+
+
 CONFIG_FILE = os.getenv("SAMIGPT_CONFIG_FILE", "config.json")
 ENV_FILE = os.getenv("SAMIGPT_ENV_FILE", ".env")
 STARTING_CONFIG_FILE = os.getenv("SAMIGPT_STARTING_CONFIG_FILE", "config.json.example")
@@ -224,7 +235,7 @@ def _dict_to_config(data: Dict[str, Any]) -> SamiConfig:
         edr_data = data["edr"]
         if edr_data.get("base_url") and edr_data.get("api_key"):
             edr_cfg = EDRConfig(
-                edr_type=edr_data.get("edr_type", "velociraptor"),
+                edr_type=edr_data.get("edr_type", "elastic_defend"),
                 base_url=edr_data["base_url"],
                 api_key=edr_data["api_key"],
                 timeout_seconds=edr_data.get("timeout_seconds", 30),
@@ -473,7 +484,7 @@ def _env_dict_to_config(env_dict: Dict[str, Any]) -> SamiConfig:
         timeout = int(env_dict.get("SAMIGPT_EDR_TIMEOUT_SECONDS", "30"))
         verify_ssl = env_dict.get("SAMIGPT_EDR_VERIFY_SSL", "true").lower() in ("true", "1", "yes")
         edr_cfg = EDRConfig(
-            edr_type=env_dict.get("SAMIGPT_EDR_TYPE", "velociraptor"),
+            edr_type=env_dict.get("SAMIGPT_EDR_TYPE", "elastic_defend"),
             base_url=edr_url,
             api_key=edr_api_key,
             timeout_seconds=timeout,
@@ -701,8 +712,7 @@ def save_config_to_env_file(config: SamiConfig, env_path: str = ENV_FILE) -> Non
             lines.append("# NETBOX_TOKEN=")
             lines.append("")
 
-        with open(env_file, "w") as f:
-            f.write("\n".join(lines))
+        atomic_write_text(env_file, "\n".join(lines), mode=_SECRET_FILE_MODE)
     except Exception as e:
         raise ConfigError(f"Failed to save .env file: {e}") from e
 
@@ -729,8 +739,7 @@ def save_config_to_file(
         config_file.parent.mkdir(parents=True, exist_ok=True)
 
         data = _config_to_dict(config)
-        with open(config_file, "w") as f:
-            json.dump(data, f, indent=2)
+        atomic_write_json(config_file, data, mode=_secret_mode(config_file))
 
         # Also save to .env file for manual editing
         if save_both:
@@ -825,7 +834,7 @@ def update_config_dict(
             config.edr = None
         elif edr_updates.get("base_url") and edr_updates.get("api_key"):
             config.edr = EDRConfig(
-                edr_type=edr_updates.get("edr_type", "velociraptor"),
+                edr_type=edr_updates.get("edr_type", "elastic_defend"),
                 base_url=edr_updates["base_url"],
                 api_key=edr_updates["api_key"],
                 timeout_seconds=edr_updates.get("timeout_seconds", 30),
@@ -878,10 +887,7 @@ def save_raw_config(data: Dict[str, Any], config_path: Optional[str] = None) -> 
     config_path = config_path or CONFIG_FILE
     config_file = Path(config_path)
     try:
-        config_file.parent.mkdir(parents=True, exist_ok=True)
-        with open(config_file, "w") as f:
-            json.dump(data, f, indent=2)
-            f.write("\n")
+        atomic_write_json(config_file, data, mode=_secret_mode(config_file))
     except Exception as e:
         raise ConfigError(f"Failed to save config file: {e}") from e
 

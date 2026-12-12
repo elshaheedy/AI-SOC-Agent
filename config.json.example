@@ -32,8 +32,8 @@
     ]
   },
   "edr": {
-    "edr_type": "velociraptor",
-    "base_url": "https://velociraptor.example.com:8000",
+    "edr_type": "elastic_defend",
+    "base_url": "https://kibana.example.com:5601",
     "api_key": "your-edr-api-key-here",
     "timeout_seconds": 30
   },

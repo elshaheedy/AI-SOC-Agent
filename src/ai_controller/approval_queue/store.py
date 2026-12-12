@@ -8,6 +8,7 @@ from typing import Dict, List, Optional
 
 from ...core.logging import get_logger
 from .models import ApprovalRequest, RequestStatus
+from ...core.fsutil import atomic_write_json
 
 logger = get_logger("sami.approval_queue.store")
 
@@ -76,8 +77,7 @@ class RequestStore:
 
     def _save(self, request: ApprovalRequest) -> None:
         path = self._path(request.id)
-        with open(path, "w", encoding="utf-8") as handle:
-            json.dump(request.to_dict(), handle, indent=2)
+        atomic_write_json(path, request.to_dict())
         self._mtimes[request.id] = path.stat().st_mtime
         self._generation += 1
 

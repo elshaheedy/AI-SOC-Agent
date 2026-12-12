@@ -210,8 +210,7 @@ SamiGPT/
 │   │   └── eng/              # Engineering board integrations
 │   ├── llm/              # Pluggable LLM providers (Cursor, OpenAI, OpenRouter, Open WebUI, custom)
 │   ├── mcp/              # MCP server, HTTP transport, supervisor, runbooks
-│   ├── orchestrator/     # Workflow orchestration
-│   └── web/              # Legacy integration config UI
+│   └── orchestrator/     # Workflow orchestration
 ├── app.py                # Process entry point inside the Compose image
 ├── onboarding/           # Docker Compose wizard (ports 18081 and 18082)
 ├── run_books/            # SOC tier runbooks and workflows

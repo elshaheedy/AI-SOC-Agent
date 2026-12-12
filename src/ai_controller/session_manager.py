@@ -16,6 +16,7 @@ from typing import Any, Dict, List, Optional
 from uuid import uuid4
 
 from ..core.logging import get_logger
+from ..core.fsutil import atomic_write_json
 
 logger = get_logger("sami.ai_controller.session_manager")
 
@@ -359,8 +360,7 @@ class SessionManager:
     def _save_session(self, session: Session):
         """Save a session to disk."""
         session_file = self.sessions_dir / f"{session.id}.json"
-        with open(session_file, "w") as f:
-            json.dump(session.to_dict(), f, indent=2)
+        atomic_write_json(session_file, session.to_dict())
     
     # Autorun methods
     def create_autorun(
@@ -477,6 +477,5 @@ class SessionManager:
     def _save_autorun(self, autorun: AutorunConfig):
         """Save an autorun to disk."""
         autorun_file = self.autoruns_dir / f"{autorun.id}.json"
-        with open(autorun_file, "w") as f:
-            json.dump(autorun.to_dict(), f, indent=2)
+        atomic_write_json(autorun_file, autorun.to_dict())
 
