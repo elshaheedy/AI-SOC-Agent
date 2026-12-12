@@ -243,6 +243,26 @@ See `config.json.example` for the complete configuration schema. Key sections:
 - `mcp`: HTTP MCP listener host/port and auto-start
 - `web`: Console username and password. The wizard hashes the password with Argon2id. A plaintext password is not accepted.
 - `logging`: Logging configuration
+- `connectors`: one list for new integrations (Splunk REST, Splunk MCP, any upstream MCP server)
+
+### Connectors
+
+Each entry has an `id`, a `kind` (`siem`, `mcp_upstream`, `case`, `edr`, `cti`), a `vendor`, and vendor settings:
+
+```json
+"connectors": [
+  {"id": "splunk-prod", "kind": "siem", "vendor": "splunk", "mode": "rest",
+   "base_url": "https://splunk.example:8089", "auth": {"token": "env:SPLUNK_TOKEN"}, "indexes": "main,security"},
+  {"id": "splunk-mcp", "kind": "mcp_upstream", "vendor": "splunk",
+   "url": "https://splunk.example:8089/services/mcp", "auth": {"token": "vault:secret/data/soc#splunk_mcp"},
+   "read_only_tools": ["splunk_run_query", "splunk_get_indexes"]},
+  {"id": "splunk-cloud", "kind": "siem", "vendor": "splunk", "mode": "mcp", "mcp_connector": "splunk-mcp"}
+]
+```
+
+- A Splunk `siem` connector becomes a SIEM client next to your Elastic clusters, so `siem_get_alerts`, `siem_run_query` and the approval queue work against it. `mode: mcp` runs searches through the Splunk MCP Server; updating notables still needs `mode: rest`.
+- An `mcp_upstream` connector adds that server's tools as `<id>__<tool>`. Tools in `read_only_tools` (or annotated read-only by the server when the list is absent) run directly; every other call waits for analyst approval in Requests. The Splunk MCP Server needs its encrypted MCP token, not a REST token.
+- The legacy `elastic`, `thehive` and `iris` sections keep working. `python -m src.core.connectors migrate --dry-run` shows what would be copied into `connectors`; `migrate` copies them (secret references stay references) and keeps the legacy sections. `python -m src.core.connectors validate` checks every entry.
 
 ### Keeping secrets out of config.json
 

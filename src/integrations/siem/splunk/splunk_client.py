@@ -233,6 +233,23 @@ class SplunkSIEMClient:
             raise IntegrationError("note is empty")
         return self._notable_update(alert_id, comment=note)
 
+    # -- Legacy workflow names used by the approval queue and tools_siem ---- #
+
+    def close_alert(self, alert_id: str, reason: Optional[str] = None, comment: Optional[str] = None) -> Dict[str, Any]:
+        text = " - ".join(p for p in (reason, comment) if p) or None
+        return self.set_status(alert_id, AlertStatus.CLOSED, text)
+
+    def add_alert_note(self, alert_id: str, note: str) -> Dict[str, Any]:
+        result = self.add_note(alert_id, note)
+        return {**result, "note": note}
+
+    def update_alert_verdict(self, alert_id: str, verdict: str, comment: Optional[str] = None) -> Dict[str, Any]:
+        text = f"SamiGPT verdict: {verdict}" + (f" - {comment}" if comment else "")
+        return self._notable_update(alert_id, comment=text)
+
+    def tag_alert(self, alert_id: str, tag: str) -> Dict[str, Any]:
+        return {**self._notable_update(alert_id, comment=f"SamiGPT tag: {tag}"), "tag": tag}
+
     # -- HealthCheck -------------------------------------------------------- #
 
     def probe(self) -> ConnectorHealth:

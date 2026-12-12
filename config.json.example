@@ -147,6 +147,6 @@
     "password": "",
     "session_secret": "",
     "session_ttl_seconds": 43200
-  }
+  },
+  "connectors": []
 }
-
