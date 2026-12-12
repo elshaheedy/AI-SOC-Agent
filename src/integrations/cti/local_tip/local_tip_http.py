@@ -13,6 +13,7 @@ import requests
 
 from ....core.errors import IntegrationError
 from ....core.logging import get_logger
+from ....core.resilience import call_with_retry, effective_timeout
 
 
 logger = get_logger("sami.integrations.cti.local_tip.http")
@@ -71,12 +72,16 @@ class LocalTipHttpClient:
         try:
             logger.debug(f"Looking up hash: {hash_value[:16]}... (POST {url})")
             
-            response = requests.post(
-                url,
-                json=payload,
-                headers=self._headers(),
-                timeout=self.timeout_seconds,
-                verify=self.verify_ssl,
+            response = call_with_retry(
+                lambda: requests.post(
+                    url,
+                    json=payload,
+                    headers=self._headers(),
+                    timeout=effective_timeout(self.timeout_seconds),
+                    verify=self.verify_ssl,
+                ),
+                url=url,
+                method="POST",
             )
             
             response.raise_for_status()

@@ -17,6 +17,7 @@ import requests
 
 from ....core.errors import IntegrationError
 from ....core.logging import get_logger
+from ....core.resilience import call_with_retry, effective_timeout
 
 
 logger = get_logger("sami.integrations.thehive.http")
@@ -67,13 +68,17 @@ class TheHiveHttpClient:
         )
 
         try:
-            response = requests.request(
-                method=method.upper(),
+            response = call_with_retry(
+                lambda: requests.request(
+                    method=method.upper(),
+                    url=url,
+                    headers=self._headers(),
+                    json=json,
+                    params=params,
+                    timeout=effective_timeout(self.timeout_seconds),
+                ),
                 url=url,
-                headers=self._headers(),
-                json=json,
-                params=params,
-                timeout=self.timeout_seconds,
+                method=method.upper(),
             )
         except requests.RequestException as exc:
             raise IntegrationError(f"TheHive request failed: {exc}") from exc

@@ -62,3 +62,14 @@ def _no_live_approval_clients(monkeypatch):
         "src.ai_controller.approval_queue.service.resolve_clients",
     ):
         monkeypatch.setattr(target, empty)
+
+
+@pytest.fixture(autouse=True)
+def _fast_resilience(monkeypatch):
+    """No real sleeping between retries, and fresh circuit breakers per test."""
+    from src.core import resilience
+
+    monkeypatch.setattr(resilience, "_sleep", lambda _seconds: None)
+    resilience.reset_breakers()
+    yield
+    resilience.reset_breakers()

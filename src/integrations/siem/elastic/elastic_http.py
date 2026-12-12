@@ -20,6 +20,7 @@ from urllib3.exceptions import InsecureRequestWarning
 
 from ....core.errors import IntegrationError
 from ....core.logging import get_logger
+from ....core.resilience import call_with_retry, effective_timeout
 
 
 logger = get_logger("sami.integrations.elastic.http")
@@ -150,14 +151,18 @@ class ElasticHttpClient:
             with warnings.catch_warnings():
                 if not self.verify_ssl:
                     warnings.simplefilter("ignore", InsecureRequestWarning)
-                response = requests.request(
-                    method=method,
+                response = call_with_retry(
+                    lambda: requests.request(
+                        method=method,
+                        url=url,
+                        headers=headers,
+                        json=json_data,
+                        params=params,
+                        timeout=effective_timeout(self.timeout_seconds),
+                        verify=self.verify_ssl,
+                    ),
                     url=url,
-                    headers=headers,
-                    json=json_data,
-                    params=params,
-                    timeout=self.timeout_seconds,
-                    verify=self.verify_ssl,
+                    method=method,
                 )
 
             logger.debug(f"Elastic response status: {response.status_code}")

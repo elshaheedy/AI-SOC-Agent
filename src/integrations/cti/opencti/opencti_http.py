@@ -13,6 +13,7 @@ import requests
 
 from ....core.errors import IntegrationError
 from ....core.logging import get_logger
+from ....core.resilience import call_with_retry, effective_timeout
 
 
 logger = get_logger("sami.integrations.cti.opencti.http")
@@ -207,12 +208,16 @@ class OpenCTIHttpClient:
             
             # Try primary endpoint first
             logger.debug(f"Sending POST request to primary endpoint: {self.graphql_endpoint}")
-            response = requests.post(
-                self.graphql_endpoint,
-                json=payload,
-                headers=self._headers(),
-                timeout=self.timeout_seconds,
-                verify=self.verify_ssl,
+            response = call_with_retry(
+                lambda: requests.post(
+                    self.graphql_endpoint,
+                    json=payload,
+                    headers=self._headers(),
+                    timeout=effective_timeout(self.timeout_seconds),
+                    verify=self.verify_ssl,
+                ),
+                url=self.graphql_endpoint,
+                method="POST",
             )
             
             logger.debug(f"Primary endpoint response: status_code={response.status_code}")
@@ -223,12 +228,16 @@ class OpenCTIHttpClient:
                     f"Primary endpoint {self.graphql_endpoint} returned 404 (Not Found). "
                     f"Attempting fallback endpoint: {self.graphql_endpoint_fallback}"
                 )
-                response = requests.post(
-                    self.graphql_endpoint_fallback,
-                    json=payload,
-                    headers=self._headers(),
-                    timeout=self.timeout_seconds,
-                    verify=self.verify_ssl,
+                response = call_with_retry(
+                    lambda: requests.post(
+                        self.graphql_endpoint_fallback,
+                        json=payload,
+                        headers=self._headers(),
+                        timeout=effective_timeout(self.timeout_seconds),
+                        verify=self.verify_ssl,
+                    ),
+                    url=self.graphql_endpoint_fallback,
+                    method="POST",
                 )
                 logger.debug(f"Fallback endpoint response: status_code={response.status_code}")
                 
