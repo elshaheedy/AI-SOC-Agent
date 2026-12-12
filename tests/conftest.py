@@ -144,4 +144,8 @@ def _isolated_case_store(tmp_path_factory, monkeypatch):
     knowledge_file = folder / "knowledge.json"
     monkeypatch.setenv("SAMIGPT_KNOWLEDGE_FILE", str(knowledge_file))
     reset_knowledge(knowledge_file)
+    from src.hunter import HunterService, reset_hunter
+    from src.hunter.store import ConversationStore
+
+    reset_hunter(HunterService(ConversationStore(folder / "hunter")))
     yield
