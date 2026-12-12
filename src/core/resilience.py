@@ -263,7 +263,7 @@ def is_idempotent(method: str, url: str = "") -> bool:
         return True
     if method == "POST":
         path = urlsplit(url).path.lower()
-        read_markers = ("/_search", "/_msearch", "/_count", "/_eql/search", "/_query", "/graphql", "/search/jobs/export")
+        read_markers = ("/_search", "/_msearch", "/_count", "/_eql/search", "/_query", "/graphql", "/jobs/export")
         return any(marker in path for marker in read_markers)
     return False
 
