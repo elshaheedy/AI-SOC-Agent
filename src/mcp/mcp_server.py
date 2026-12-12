@@ -321,6 +321,14 @@ class SamiGPTMCPServer:
         # Tools from upstream MCP servers (Splunk MCP Server, ...)
         self._register_upstream_tools()
 
+        self._register_case_workflow_tools()
+
+    def _register_case_workflow_tools(self) -> None:
+        """Tools the agent uses to record evidence, ask the analyst and submit a verdict."""
+        from . import case_tools
+
+        case_tools.register(self)
+
     def _register_upstream_tools(self) -> None:
         from . import upstream_tools
 

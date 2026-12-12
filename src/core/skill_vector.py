@@ -141,6 +141,7 @@ SIEM_SKILLS: Tuple[str, ...] = (
     "siem_get_alert",
     "siem_run_query",
     "siem_connector_health",
+    "siem_list_connectors",
     "search_security_events",
     "get_file_report",
     "get_file_behavior_summary",
