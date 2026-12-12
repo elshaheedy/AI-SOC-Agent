@@ -73,3 +73,17 @@ def _fast_resilience(monkeypatch):
     resilience.reset_breakers()
     yield
     resilience.reset_breakers()
+
+
+# Hypothesis: 300 examples per property by default; HYPOTHESIS_PROFILE=deep runs
+# 10,000 (the P0 exit gate for the alert normalizer).
+try:
+    import os as _os
+
+    from hypothesis import settings as _hsettings
+
+    _hsettings.register_profile("default", max_examples=300, deadline=None)
+    _hsettings.register_profile("deep", max_examples=10_000, deadline=None)
+    _hsettings.load_profile(_os.environ.get("HYPOTHESIS_PROFILE", "default"))
+except ImportError:  # hypothesis is a dev dependency
+    pass

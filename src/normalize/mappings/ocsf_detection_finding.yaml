@@ -1,0 +1,47 @@
+# OCSF Detection Finding (class_uid 2004) and Security Finding (2001),
+# as emitted by AWS Security Lake, Splunk, CrowdStrike and others.
+id: ocsf_detection_finding
+vendor: ocsf
+source: ocsf_finding
+priority: 85
+detect:
+  any_of: [finding_info.uid, finding.uid]
+  all_of: [class_uid]
+fields:
+  id: [finding_info.uid, finding.uid, metadata.uid]
+  time:
+    paths: [time, finding_info.created_time, finding.created_time]
+    transform: to_datetime
+  title: [finding_info.title, finding.title, message]
+  description: [finding_info.desc, finding.desc, message]
+  severity:
+    paths: [severity_id, severity]
+    transform: severity
+  risk_score:
+    paths: [risk_score]
+    transform: number
+  status:
+    paths: [status_id, status]
+    transform: ocsf_status
+  rule.id: [finding_info.analytic.uid, finding.analytic.uid]
+  rule.name: [finding_info.analytic.name, finding.analytic.name]
+  rule.description: [finding_info.analytic.desc]
+  mitre.technique_id:
+    paths: [finding_info.attacks.sub_technique.uid, finding_info.attacks.technique.uid, attacks.technique.uid]
+    transform: mitre_id
+  mitre.tactic: [finding_info.attacks.tactic.name, attacks.tactic.name]
+entities:
+  host: [device.hostname, device.name, src_endpoint.hostname, dst_endpoint.hostname]
+  ip:
+    - {path: device.ip, role: host}
+    - {path: src_endpoint.ip, role: src}
+    - {path: dst_endpoint.ip, role: dst}
+  user:
+    - {path: actor.user.name, role: actor}
+    - {path: user.name, role: target}
+  process: [actor.process.name, process.name, actor.process.file.path]
+  hash: [actor.process.file.hashes.value, file.hashes.value, evidences.file.hashes.value]
+  file: [file.path, file.name]
+  domain: [dst_endpoint.domain, evidences.query.hostname]
+  url: [evidences.url.url_string, url.url_string]
+text_fields: [message, raw_data]

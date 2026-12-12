@@ -1,0 +1,6 @@
+{
+  "@timestamp": "not-a-date",
+  "kibana.alert.rule.name": "Rule With Broken Time",
+  "kibana.alert.severity": "critical",
+  "host.name": "flat-dotted-host"
+}

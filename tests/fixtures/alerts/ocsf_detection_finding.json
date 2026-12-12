@@ -1,0 +1,18 @@
+{
+  "class_uid": 2004,
+  "category_uid": 2,
+  "activity_id": 1,
+  "time": 1764497900123,
+  "severity_id": 5,
+  "status_id": 1,
+  "message": "Credential dumping via LSASS access",
+  "finding_info": {
+    "uid": "ocsf-find-0001",
+    "title": "LSASS memory access by unsigned process",
+    "desc": "An unsigned binary opened lsass.exe with PROCESS_VM_READ.",
+    "analytic": {"uid": "an-42", "name": "LSASS Access"},
+    "attacks": [{"tactic": {"name": "Credential Access"}, "technique": {"uid": "T1003", "name": "OS Credential Dumping"}, "sub_technique": {"uid": "T1003.001"}}]
+  },
+  "device": {"hostname": "ws-0099", "ip": "10.20.30.99"},
+  "actor": {"user": {"name": "alice"}, "process": {"name": "dumper.exe", "file": {"path": "C:\\Users\\alice\\AppData\\Local\\Temp\\dumper.exe", "hashes": [{"algorithm_id": 3, "value": "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f"}]}}}
+}

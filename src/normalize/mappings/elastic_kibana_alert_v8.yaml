@@ -1,0 +1,51 @@
+# Elastic Security alerts-as-data (Kibana 8.x, .alerts-security.alerts-*).
+# Kibana stores kibana.alert.* as flat dotted keys beside nested ECS objects;
+# path lookup resolves both spellings.
+id: elastic_kibana_alert_v8
+vendor: elastic
+source: kibana_alert
+priority: 80
+detect:
+  any_of: [kibana.alert.rule.uuid, kibana.alert.rule.name, kibana.alert.uuid]
+fields:
+  id: [kibana.alert.uuid, _id]
+  time:
+    paths: ["@timestamp", kibana.alert.original_time]
+    transform: to_datetime
+  title: [kibana.alert.rule.name, kibana.alert.reason]
+  description: [kibana.alert.reason, kibana.alert.rule.description]
+  severity:
+    paths: [kibana.alert.severity]
+    transform: severity
+  risk_score:
+    paths: [kibana.alert.risk_score]
+    transform: number
+  status:
+    paths: [kibana.alert.workflow_status]
+    transform: status
+  rule.id: [kibana.alert.rule.rule_id, kibana.alert.rule.uuid]
+  rule.name: [kibana.alert.rule.name]
+  rule.description: [kibana.alert.rule.description]
+  mitre.technique_id:
+    paths: [kibana.alert.rule.threat.technique.subtechnique.id, kibana.alert.rule.threat.technique.id]
+    transform: mitre_id
+  mitre.tactic: [kibana.alert.rule.threat.tactic.name]
+entities:
+  host: [host.name, host.hostname, agent.name]
+  ip:
+    - {path: source.ip, role: src}
+    - {path: destination.ip, role: dst}
+    - {path: host.ip, role: host}
+    - {path: client.ip, role: src}
+    - {path: server.ip, role: dst}
+  user:
+    - {path: user.name, role: actor}
+    - {path: user.target.name, role: target}
+    - {path: winlog.event_data.TargetUserName, role: target}
+  process: [process.name, process.executable, process.parent.name]
+  hash: [process.hash.sha256, process.hash.sha1, process.hash.md5, file.hash.sha256, file.hash.sha1, file.hash.md5]
+  file: [file.path, file.name]
+  domain: [dns.question.name, destination.domain, url.domain]
+  url: [url.full, url.original]
+  email: [email.from.address, email.to.address]
+text_fields: [message, kibana.alert.reason, event.original, process.command_line]

@@ -1,0 +1,11 @@
+{
+  "alert": {
+    "name": "Impossible travel",
+    "createdAt": 1764498000000,
+    "priority": "P2",
+    "level": "warning",
+    "tags": ["identity", "T1078.004"]
+  },
+  "details": "User bob@example.org signed in from 198.51.100.23 and 192.0.2.200 within 5 minutes; see https://idp.example.org/logs/abc. Also invoice.pdf and v1.2.3 are not domains.",
+  "extra": {"nested": {"deeper": [{"k": 1}, {"k": "two"}]}}
+}
