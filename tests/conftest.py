@@ -76,6 +76,19 @@ def _fast_resilience(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _isolated_runtime_state(tmp_path):
+    """Dead letters, heartbeats and metrics are process-wide; give each test fresh ones."""
+    from src.core import dead_letters, heartbeat, metrics
+
+    dead_letters.reset_store(tmp_path / "dead_letters.json")
+    heartbeat.reset_monitor()
+    metrics.REGISTRY.reset()
+    yield
+    heartbeat.reset_monitor()
+    dead_letters.reset_store(tmp_path / "dead_letters.json")
+
+
+@pytest.fixture(autouse=True)
 def _fresh_upstream_broker():
     """The upstream MCP broker is process-wide; rebuild it from each test's config."""
     from src.mcp.upstream.broker import reset_broker

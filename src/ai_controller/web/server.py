@@ -42,6 +42,7 @@ from .routes_operators import router as operators_router
 from .routes_setup import router as setup_router
 from .routes_detections import router as detections_router
 from .routes_connectors import router as connectors_router
+from .routes_health import router as health_router
 
 logger = get_logger("sami.ai_controller.web.server")
 
@@ -139,6 +140,7 @@ app.include_router(operators_router)
 app.include_router(setup_router)
 app.include_router(detections_router)
 app.include_router(connectors_router)
+app.include_router(health_router)
 
 # Initialize components
 executor: Optional[AgentExecutor] = None
@@ -1013,6 +1015,12 @@ async def _web_startup():
 
     if MCP_AUTO_START:
         mcp_start_task = asyncio.create_task(_start_mcp_background())
+        try:
+            from ...core.heartbeat import get_monitor
+
+            get_monitor().start()
+        except Exception:
+            logger.warning("Connector heartbeats not started", exc_info=True)
 
 
 async def _start_mcp_background() -> None:
@@ -1049,6 +1057,12 @@ def _web_shutdown_sync() -> None:
     if autorun_scheduler_task and not autorun_scheduler_task.done():
         autorun_scheduler_task.cancel()
     autorun_scheduler_task = None
+    try:
+        from ...core.heartbeat import get_monitor
+
+        get_monitor().stop()
+    except Exception:
+        logger.debug("Heartbeat monitor stop failed", exc_info=True)
     try:
         from ...mcp.supervisor import get_supervisor
 

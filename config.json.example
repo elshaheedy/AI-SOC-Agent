@@ -148,5 +148,9 @@
     "session_secret": "",
     "session_ttl_seconds": 43200
   },
-  "connectors": []
+  "connectors": [],
+  "health": {
+    "_comment": "Connector heartbeats run every heartbeat_seconds (0 turns them off). /metrics needs SAMIGPT_METRICS_TOKEN or a console session.",
+    "heartbeat_seconds": 300
+  }
 }

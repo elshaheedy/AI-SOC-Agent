@@ -264,6 +264,17 @@ Each entry has an `id`, a `kind` (`siem`, `mcp_upstream`, `case`, `edr`, `cti`),
 - An `mcp_upstream` connector adds that server's tools as `<id>__<tool>`. Tools in `read_only_tools` (or annotated read-only by the server when the list is absent) run directly; every other call waits for analyst approval in Requests. The Splunk MCP Server needs its encrypted MCP token, not a REST token.
 - The legacy `elastic`, `thehive` and `iris` sections keep working. `python -m src.core.connectors migrate --dry-run` shows what would be copied into `connectors`; `migrate` copies them (secret references stay references) and keeps the legacy sections. `python -m src.core.connectors validate` checks every entry.
 
+### Health, metrics and failed work
+
+| Endpoint | Auth | Purpose |
+| --- | --- | --- |
+| `GET /healthz` | none | liveness: the process answers |
+| `GET /readyz` | none | readiness: setup finished, config readable, `data/` writable (503 otherwise) |
+| `GET /metrics` | `Authorization: Bearer $SAMIGPT_METRICS_TOKEN` or a console session | Prometheus text: connector requests, latency, retries, circuit breakers, heartbeats, tool calls, dead letters, unresolved secret references |
+| `GET /api/health` | session | heartbeats, circuit breakers, unresolved secret references, upstream MCP connectors |
+
+Connector heartbeats run each connector's health probe every `health.heartbeat_seconds` (default 300; 0 turns them off) while the MCP server runs. An approved action that fails is kept as a dead letter on the **Health** page, where an analyst can retry or discard it. Nothing is retried automatically.
+
 ### Keeping secrets out of config.json
 
 Any secret field (`api_key`, `api_token`, `password`, `session_secret`, ...) can hold a reference instead of the value:

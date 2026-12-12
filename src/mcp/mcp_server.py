@@ -3691,8 +3691,11 @@ To be populated during investigation.
             f"EXECUTING [id={request_id}] tool={tool_name}, args={json.dumps(tool_args)[:500]}"
         )
         
+        from ..core.metrics import tool_calls as _tool_calls_metric
+
         try:
             result = await self._execute_tool(tool_name, tool_args)
+            _tool_calls_metric.inc(tool=tool_name, outcome="ok")
 
             # Format result according to MCP spec: content array with text items
             result_text = json.dumps(result, indent=2)
@@ -3714,6 +3717,7 @@ To be populated during investigation.
                 },
             )
         except Exception as e:
+            _tool_calls_metric.inc(tool=tool_name, outcome="error")
             self._mcp_logger.error(
                 f"Tool {tool_name} execution failed: {e}", exc_info=True
             )

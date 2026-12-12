@@ -338,6 +338,7 @@ def call_with_retry(
         breaker = get_breaker(url)
     name = label or f"{method.upper()} {urlsplit(url).netloc}"
     attempts = max(1, policy.attempts)
+    host = urlsplit(url).netloc or "unknown"
 
     for attempt in range(1, attempts + 1):
         left = remaining_budget()
@@ -346,9 +347,13 @@ def call_with_retry(
         if breaker is not None:
             breaker.before_call()
 
+        if attempt > 1:
+            _metrics().connector_retries.inc(host=host)
+        started = time.monotonic()
         try:
             response = send()
         except (requests.exceptions.ConnectTimeout, requests.exceptions.ConnectionError, requests.exceptions.Timeout) as exc:
+            _observe(host, "timeout" if isinstance(exc, requests.exceptions.Timeout) else "connect_error", started)
             if breaker is not None:
                 breaker.record_failure()
             # A connect timeout means nothing reached the server; anything else
@@ -368,6 +373,7 @@ def call_with_retry(
             raise
 
         status = _status(response)
+        _observe(host, "unknown" if status is None else f"{status // 100}xx", started)
         if status is not None and status >= 500 and breaker is not None:
             breaker.record_failure()
         elif breaker is not None:
@@ -387,6 +393,21 @@ def call_with_retry(
         _wait_or_give_up(delay, name, attempt, f"HTTP {status}", sleep)
 
     raise AssertionError("unreachable")  # pragma: no cover
+
+
+def _metrics():
+    from . import metrics
+
+    return metrics
+
+
+def _observe(host: str, outcome: str, started: float) -> None:
+    try:
+        m = _metrics()
+        m.connector_requests.inc(host=host, outcome=outcome)
+        m.connector_latency.observe(time.monotonic() - started, host=host)
+    except Exception:  # metrics must never break a call
+        pass
 
 
 def _is_connect_refused(exc: BaseException) -> bool:
