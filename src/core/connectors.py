@@ -36,9 +36,10 @@ from typing import Any, Dict, List, Optional
 
 from .secret_refs import resolve_refs
 
-KINDS = {"siem", "mcp_upstream", "case", "edr", "cti"}
+KINDS = {"siem", "mcp_upstream", "case", "edr", "cti", "itsm"}
 VENDORS: Dict[str, set] = {
-    "siem": {"elastic", "splunk"},
+    "siem": {"elastic", "splunk", "microsoft_defender"},
+    "itsm": {"servicenow"},
     "mcp_upstream": {"splunk", "mcp", "elastic", "crowdstrike", "other"},
     "case": {"thehive", "iris", "elastic"},
     "edr": {"elastic_defend"},
@@ -193,6 +194,21 @@ def validate_connector(entry: Dict[str, Any], all_ids: Optional[set] = None) -> 
                 problems.append(f"mcp_connector {ref!r} does not match any connector id")
         else:
             problems.append("mode must be rest or mcp")
+    if kind == "siem" and vendor == "microsoft_defender":
+        auth = entry.get("auth") if isinstance(entry.get("auth"), dict) else {}
+        for key in ("tenant_id", "client_id", "client_secret"):
+            if not (entry.get(key) or auth.get(key)):
+                problems.append(f"{key} is required (an Entra ID app registration with SecurityAlert.Read.All)")
+    if kind == "itsm" and vendor == "servicenow":
+        auth = entry.get("auth") if isinstance(entry.get("auth"), dict) else {}
+        if not str(entry.get("instance_url") or "").startswith("https://"):
+            problems.append("instance_url is required, e.g. https://yourcompany.service-now.com")
+        if not (auth.get("token") or (auth.get("username") and auth.get("password"))
+                or (auth.get("client_id") and auth.get("client_secret"))):
+            problems.append("auth needs username and password, a token, or an OAuth client_id and client_secret")
+        table = str(entry.get("table") or "sn_si_incident")
+        if not re.match(r"^[a-z0-9_]{1,80}$", table):
+            problems.append("table must be a ServiceNow table name such as incident or sn_si_incident")
     if kind in {"siem", "case"} and vendor in {"elastic", "thehive", "iris"} and not entry.get("base_url"):
         problems.append("base_url is required")
     return problems

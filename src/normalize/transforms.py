@@ -163,6 +163,7 @@ _STATUS_WORDS: Dict[str, AlertStatus] = {
     "acknowledged": AlertStatus.IN_PROGRESS,
     "in progress": AlertStatus.IN_PROGRESS,
     "in_progress": AlertStatus.IN_PROGRESS,
+    "inprogress": AlertStatus.IN_PROGRESS,  # Microsoft Graph security alerts
     "pending": AlertStatus.IN_PROGRESS,
     "investigating": AlertStatus.IN_PROGRESS,
     "closed": AlertStatus.CLOSED,

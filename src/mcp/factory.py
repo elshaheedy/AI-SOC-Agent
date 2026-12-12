@@ -181,6 +181,15 @@ def _init_connector_siem_clients(mcp_logger: logging.Logger) -> dict:
         if entry.get("kind") != "siem" or entry.get("enabled", True) is False:
             continue
         connector_id = str(entry.get("id") or "")
+        if entry.get("vendor") == "microsoft_defender":
+            try:
+                from ..integrations.siem.microsoft_defender import DefenderXDRClient
+
+                clients[connector_id] = DefenderXDRClient.from_settings(entry)
+                mcp_logger.info("Microsoft Defender client initialized for connector %s", connector_id)
+            except Exception as e:
+                mcp_logger.error("Failed to initialize Microsoft Defender connector %s: %s", connector_id, e)
+            continue
         if entry.get("vendor") != "splunk":
             if entry.get("vendor") != "elastic":
                 mcp_logger.warning("SIEM connector %s: vendor %r is not supported", connector_id, entry.get("vendor"))
