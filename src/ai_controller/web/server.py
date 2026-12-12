@@ -75,6 +75,14 @@ def _install_reload_cancel_filter() -> None:
         uvicorn_logger.addFilter(_ReloadCancelledErrorFilter())
 
 
+def _clear_pending_cancel(task: "Optional[asyncio.Task]") -> None:
+    """Undo pending cancel requests (Python 3.11+; 3.10 has no Task.cancelling)."""
+    if task is None or not hasattr(task, "cancelling"):
+        return
+    while task.cancelling():
+        task.uncancel()
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     """
@@ -96,8 +104,7 @@ async def lifespan(_app: FastAPI):
         task = asyncio.current_task()
         if task is not None:
             # Allow Starlette to send lifespan.shutdown.complete after we exit.
-            while task.cancelling():
-                task.uncancel()
+            _clear_pending_cancel(task)
     finally:
         if cancelled:
             _web_shutdown_sync()
@@ -107,9 +114,7 @@ async def lifespan(_app: FastAPI):
             except asyncio.CancelledError:
                 _web_shutdown_sync()
                 task = asyncio.current_task()
-                if task is not None:
-                    while task.cancelling():
-                        task.uncancel()
+                _clear_pending_cancel(task)
 
 
 # Create FastAPI app
