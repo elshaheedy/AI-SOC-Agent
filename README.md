@@ -104,7 +104,8 @@ wizard at `https://<host>:8081/setup`.
 SamiGPT acts as an MCP server that exposes security investigation and response capabilities as tools that can be used by AI agents, LLM tools, and automated workflows. It provides a unified, vendor-neutral API layer that connects to:
 
 - **Case Management Systems** (TheHive, IRIS)
-- **SIEM Platforms** (Elastic)
+- **SIEM / XDR Platforms** (Splunk, Microsoft Defender XDR, Elastic)
+- **IT service management** (ServiceNow)
 - **EDR Solutions** (Elastic Defend)
 - **Threat Intelligence** (OpenCTI, Local TIP)
 - **DCIM/IPAM** (NetBox)
@@ -393,6 +394,14 @@ The following projects helped and inspired us during the literature review:
 - [ADK Runbooks](https://github.com/dandye/adk_runbooks/tree/main) - Security investigation runbooks and workflows
 
 ## Changelog
+
+### v0.4 (verdict platform)
+
+- **Verdicts only by default**: the agent investigates and returns True positive / False positive / Benign with confidence and reasons; isolation and remediation are hidden and refused ([documentation/verdict-platform.md](documentation/verdict-platform.md))
+- **Command Center and case pages**: every alert is a case with a status (Queued, Investigating, Waiting on you, Error, Completed), agent sessions with tool calls and tokens, evidence, timeline, notes, and an analyst confirm/override
+- **Microsoft Defender XDR** connector (Graph alerts, Advanced Hunting KQL, optional verdict write-back) and **ServiceNow** (ticket per true positive, analyst verdict as work note)
+- **Hunter**: an investigation assistant with saved, dated conversations, linked to cases
+- **Knowledge**: facts about your Splunk, Defender and network that the agent proposes and analysts approve, used in later investigations to save tokens
 
 ### v0.3.01
 
