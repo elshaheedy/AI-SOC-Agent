@@ -293,6 +293,39 @@ _PROMPT_TOOL_INSTRUCTIONS = (
 )
 
 
+
+def _history_message(message: Dict[str, Any], tool_calls: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Rebuild the assistant turn in strict chat-completions shape before sending it back.
+
+    Streamed tool calls arrive without ``type`` (and sometimes without ``id``).
+    Strict providers such as DeepSeek reject that with 422, so every call gets
+    ``type: function``, a stable id (written back so the tool result matches)
+    and string arguments. ``reasoning_content`` is kept because DeepSeek
+    thinking mode requires it on later requests when tools are used.
+    """
+    clean: Dict[str, Any] = {"role": "assistant", "content": message.get("content") or ""}
+    reasoning = message.get("reasoning_content")
+    if isinstance(reasoning, str) and reasoning:
+        clean["reasoning_content"] = reasoning
+    calls = []
+    for position, call in enumerate(tool_calls):
+        fn = call.get("function") or {}
+        if not call.get("id"):
+            call["id"] = f"call_{position}_{fn.get('name') or 'tool'}"
+        arguments = fn.get("arguments")
+        if not isinstance(arguments, str):
+            arguments = json.dumps(arguments or {})
+        calls.append(
+            {
+                "id": call["id"],
+                "type": "function",
+                "function": {"name": fn.get("name") or "", "arguments": arguments or "{}"},
+            }
+        )
+    if calls:
+        clean["tool_calls"] = calls
+    return clean
+
 class _StreamUnsupported(Exception):
     """The endpoint refused stream=true or did not return an event stream."""
 
@@ -639,7 +672,7 @@ class OpenAICompatibleProvider(LLMProvider):
                 if text_tool_loop:
                     messages.append({"role": "assistant", "content": last_text or ""})
                 else:
-                    messages.append(message)
+                    messages.append(_history_message(message, tool_calls))
                 if mcp_client is None:
                     return self._result(
                         success=True,

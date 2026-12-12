@@ -566,3 +566,54 @@ def test_empty_stream_retries_without_streaming(monkeypatch, caplog):
     assert "text_chars=9" in caplog.text
 
 
+
+
+class _SequenceStreamClient(_RecordingClient):
+    """Returns one scripted SSE stream per chat request."""
+
+    def __init__(self, streams):
+        super().__init__(passthrough_status=403, chat_payloads=[])
+        self.streams = list(streams)
+
+    def stream(self, method, url, headers=None, json=None):
+        self.calls.append({"url": url, "json": json, "stream": True})
+        return _ResponsesStream(self.streams.pop(0))
+
+
+def _delta(**delta):
+    return "data: " + json.dumps({"choices": [{"delta": delta}]})
+
+
+def test_streamed_tool_call_is_resent_in_strict_shape(monkeypatch):
+    """DeepSeek answers 422 when a resent tool call lacks type; keep reasoning_content too."""
+    first = [
+        _delta(reasoning_content="Need the IP report."),
+        _delta(tool_calls=[{"index": 0, "id": "call_abc", "function": {"name": "get_ip_address_report", "arguments": ""}}]),
+        _delta(tool_calls=[{"index": 0, "function": {"arguments": '{"ip": "1.1.1.1"}'}}]),
+        "data: [DONE]",
+    ]
+    second = [_delta(content="1.1.1.1 is clean."), "data: [DONE]"]
+    client = _SequenceStreamClient([first, second])
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **_kwargs: _AsyncCM(client))
+    provider = OpenAICompatibleProvider(
+        "deepseek",
+        "DeepSeek",
+        {"base_url": "https://api.deepseek.com", "model": "deepseek-v4-pro", "api_key": "x"},
+    )
+    result = asyncio.run(provider.complete("look up 1.1.1.1", mcp_client=_FakeMCP()))
+
+    assert result.success, result.error
+    assert result.text == "1.1.1.1 is clean."
+    chat_calls = [c for c in client.calls if c.get("stream")]
+    resent = chat_calls[1]["json"]["messages"]
+    assistant = next(m for m in resent if m.get("role") == "assistant")
+    assert assistant["reasoning_content"] == "Need the IP report."
+    assert assistant["tool_calls"] == [
+        {
+            "id": "call_abc",
+            "type": "function",
+            "function": {"name": "get_ip_address_report", "arguments": '{"ip": "1.1.1.1"}'},
+        }
+    ]
+    tool_msg = next(m for m in resent if m.get("role") == "tool")
+    assert tool_msg["tool_call_id"] == "call_abc"
