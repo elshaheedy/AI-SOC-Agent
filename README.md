@@ -244,6 +244,27 @@ See `config.json.example` for the complete configuration schema. Key sections:
 - `web`: Console username and password. The wizard hashes the password with Argon2id. A plaintext password is not accepted.
 - `logging`: Logging configuration
 
+### Keeping secrets out of config.json
+
+Any secret field (`api_key`, `api_token`, `password`, `session_secret`, ...) can hold a reference instead of the value:
+
+| Reference | Reads from |
+| --- | --- |
+| `env:SPLUNK_TOKEN` | the environment variable |
+| `file:/run/secrets/splunk_token` | a file, trailing newline stripped (Docker and Kubernetes secrets) |
+| `vault:secret/data/soc/splunk#token` | HashiCorp Vault KV v2 or v1, using `VAULT_ADDR` and `VAULT_TOKEN` (or `VAULT_TOKEN_FILE`) |
+| `local:splunk_token` | the encrypted local store in `data/secrets.enc` |
+
+The console and MCP server resolve references when they read config. Saving a settings page keeps the reference on disk. New `config.json` and `.env` files are created owner-only (0600), and every write is atomic.
+
+```bash
+python -m src.core.secret_store set splunk_token        # prompts for the value
+python -m src.core.secret_store migrate --dry-run       # list plaintext secrets in config.json
+python -m src.core.secret_store migrate                 # move them into the local store
+```
+
+The local store key is `SAMIGPT_SECRETS_KEY` or the file `data/secrets.key`. Keep that key off any backup that also holds `data/secrets.enc`. On startup, SamiGPT logs a warning that names every secret still stored in plain text.
+
 ## Logging
 
 SamiGPT provides comprehensive logging:
@@ -275,12 +296,19 @@ src/integrations/case_management/new_vendor/
 ### Running Tests
 
 ```bash
-# Run all tests
-pytest tests/
+pip install -r requirements-dev.txt
+
+# Run all tests. pytest.ini blocks network access, so the suite runs offline.
+pytest
 
 # Run specific integration tests
 pytest tests/integrations/case_management/
+
+# Tests marked `live` reach real services and are skipped by default
+pytest -m live
 ```
+
+Scripts that act on real services (clearing alerts, deleting cases) live in `scripts/live/`.
 
 ### Git hooks / secret scanning
 

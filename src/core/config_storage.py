@@ -39,6 +39,7 @@ from .errors import ConfigError
 
 
 from .fsutil import atomic_write_json, atomic_write_text
+from .secret_refs import resolve_refs, restore_refs
 
 # config.json and .env hold API keys: new files are created owner-only.
 _SECRET_FILE_MODE = 0o600
@@ -196,6 +197,11 @@ def _config_to_dict(config: SamiConfig) -> Dict[str, Any]:
 
 
 def _dict_to_config(data: Dict[str, Any]) -> SamiConfig:
+    """Build SamiConfig from a raw config dict, resolving secret references."""
+    return _dict_to_config_unresolved(resolve_refs(data) if isinstance(data, dict) else data)
+
+
+def _dict_to_config_unresolved(data: Dict[str, Any]) -> SamiConfig:
     """Convert a dictionary to SamiConfig."""
     logging_data = data.get("logging", {})
     logging_cfg = LoggingConfig(
@@ -738,12 +744,12 @@ def save_config_to_file(
         # Create parent directories if needed
         config_file.parent.mkdir(parents=True, exist_ok=True)
 
-        data = _config_to_dict(config)
+        data = restore_refs(_config_to_dict(config), _existing_raw(config_file))
         atomic_write_json(config_file, data, mode=_secret_mode(config_file))
 
-        # Also save to .env file for manual editing
+        # Also save to .env file for manual editing (references, not values).
         if save_both:
-            save_config_to_env_file(config, env_path)
+            save_config_to_env_file(_dict_to_config_unresolved(data), env_path)
     except Exception as e:
         raise ConfigError(f"Failed to save config file: {e}") from e
 
@@ -882,11 +888,27 @@ def load_raw_config(config_path: Optional[str] = None) -> Dict[str, Any]:
         raise ConfigError(f"Failed to load config file: {e}") from e
 
 
+def _existing_raw(config_file: Path) -> Dict[str, Any]:
+    try:
+        with open(config_file, "r") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
 def save_raw_config(data: Dict[str, Any], config_path: Optional[str] = None) -> None:
-    """Write a full JSON config dict to disk, preserving unknown keys."""
+    """Write a full JSON config dict to disk, preserving unknown keys.
+
+    Secret references already on disk (``env:``, ``file:``, ``vault:``,
+    ``local:``) are kept when the incoming value is that reference's resolved
+    value, so saving a section read through :func:`get_section` never writes a
+    plaintext secret.
+    """
     config_path = config_path or CONFIG_FILE
     config_file = Path(config_path)
     try:
+        data = restore_refs(data, _existing_raw(config_file))
         atomic_write_json(config_file, data, mode=_secret_mode(config_file))
     except Exception as e:
         raise ConfigError(f"Failed to save config file: {e}") from e
@@ -909,5 +931,5 @@ def get_section(section: str, default: Optional[Dict[str, Any]] = None, config_p
     """Return a top-level config section as a dict."""
     data = load_raw_config(config_path or CONFIG_FILE)
     value = data.get(section, default if default is not None else {})
-    return value if isinstance(value, dict) else {}
+    return resolve_refs(value) if isinstance(value, dict) else {}
 
