@@ -25,7 +25,7 @@ import email.utils
 import random
 import threading
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Callable, Dict, FrozenSet, Iterator, Optional, TypeVar
 from urllib.parse import urlsplit
 
@@ -111,6 +111,24 @@ def deadline(seconds: float) -> Iterator[None]:
         yield
     finally:
         _deadline.reset(token)
+
+
+_interactive: contextvars.ContextVar[bool] = contextvars.ContextVar("sami_interactive", default=False)
+
+
+@contextlib.contextmanager
+def interactive() -> Iterator[None]:
+    """Fail fast for a person waiting on the result (Test Connection).
+
+    Inside the block, calls make at most two attempts and bypass the
+    circuit breakers, so a draft's test neither waits on long backoff nor
+    trips or reads the breaker of a production connector.
+    """
+    token = _interactive.set(True)
+    try:
+        yield
+    finally:
+        _interactive.reset(token)
 
 
 def remaining_budget() -> Optional[float]:
@@ -313,6 +331,9 @@ def call_with_retry(
     sleep = sleep or _sleep
     if idempotent is None:
         idempotent = is_idempotent(method, url)
+    if _interactive.get():
+        policy = replace(policy, attempts=min(policy.attempts, 2))
+        use_breaker, breaker = False, None
     if use_breaker and breaker is None:
         breaker = get_breaker(url)
     name = label or f"{method.upper()} {urlsplit(url).netloc}"

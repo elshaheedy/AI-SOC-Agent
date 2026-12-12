@@ -40,6 +40,7 @@ class AIController {
         this.auditManager = new AuditManager(this);
         this.operatorsManager = new OperatorsManager(this);
         this.detectionsManager = new DetectionsManager(this);
+        this.connectorsManager = new ConnectorsManager(this);
         
         this.init();
     }
@@ -607,7 +608,7 @@ class AIController {
     }
     
     setActiveSection(section) {
-        const known = ['overview', 'sessions', 'autoruns', 'cost', 'requests', 'settings', 'mcp', 'library', 'audit', 'reports', 'operators', 'detections'];
+        const known = ['overview', 'sessions', 'autoruns', 'cost', 'requests', 'settings', 'mcp', 'library', 'audit', 'reports', 'operators', 'detections', 'connectors'];
         if (!known.includes(section)) {
             console.warn('[AIController] Unknown section:', section);
             return;
@@ -644,6 +645,7 @@ class AIController {
         const auditContent = document.getElementById('audit-content');
         const operatorsContent = document.getElementById('operators-content');
         const detectionsContent = document.getElementById('detections-content');
+        const connectorsContent = document.getElementById('connectors-content');
 
         if (section !== 'settings') {
             this.hideSettingsPages();
@@ -664,6 +666,7 @@ class AIController {
         show(auditContent, section === 'audit' ? 'flex' : 'none');
         show(operatorsContent, section === 'operators' ? 'flex' : 'none');
         show(detectionsContent, section === 'detections' ? 'flex' : 'none');
+        show(connectorsContent, section === 'connectors' ? 'flex' : 'none');
             show(mcpContent, section === 'mcp' ? 'flex' : 'none');
         show(sessionContent, 'none');
         show(noSessionMessage, 'none');
@@ -684,6 +687,8 @@ class AIController {
             if (this.auditManager) this.auditManager.load();
         } else if (section === 'operators') {
             if (this.operatorsManager) this.operatorsManager.load();
+        } else if (section === 'connectors') {
+            if (this.connectorsManager) this.connectorsManager.load();
         } else if (section === 'detections') {
             if (this.detectionsManager) this.detectionsManager.show(this.activeDetectionsPage);
         } else if (section === 'cost') {

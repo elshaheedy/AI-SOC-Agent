@@ -246,3 +246,23 @@ def test_elastic_client_does_not_replay_a_failed_write(mock_request):
     with pytest.raises(IntegrationError):
         client.post("api/detection_engine/signals/status", json_data={"status": "closed"})
     assert mock_request.call_count == 1
+
+
+def test_interactive_caps_attempts_and_skips_breaker():
+    import requests as _requests
+
+    from src.core import resilience
+
+    calls = []
+
+    def send():
+        calls.append(1)
+        raise _requests.exceptions.ConnectionError("Connection refused")
+
+    url = "https://interactive.example:8089/services/server/info"
+    with resilience.interactive():
+        for _ in range(10):
+            with pytest.raises(_requests.exceptions.ConnectionError):
+                resilience.call_with_retry(send, url=url)
+    assert len(calls) == 20
+    assert resilience.get_breaker(url).state == "closed"
