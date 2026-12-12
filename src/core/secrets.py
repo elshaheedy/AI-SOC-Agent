@@ -14,6 +14,9 @@ _SECRET_KEYS = {
     "secret",
     "session_secret",
     "admin_secret",
+    "token",
+    "client_secret",
+    "bearer_token",
 }
 
 

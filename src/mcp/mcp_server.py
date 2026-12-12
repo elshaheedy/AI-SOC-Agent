@@ -316,6 +316,16 @@ class SamiGPTMCPServer:
         self._register_approval_tools()
         # Vendor-neutral SIEM tools (capability protocols)
         self._register_capability_tools()
+        # Tools from upstream MCP servers (Splunk MCP Server, ...)
+        self._register_upstream_tools()
+
+    def _register_upstream_tools(self) -> None:
+        from . import upstream_tools
+
+        try:
+            upstream_tools.register(self)
+        except Exception as exc:  # an upstream must never block startup
+            self._mcp_logger.error("Upstream MCP tools not registered: %s", exc)
 
     def _register_capability_tools(self) -> None:
         if self._default_siem is None and not self._siem_clients:

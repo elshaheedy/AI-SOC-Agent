@@ -75,6 +75,16 @@ def _fast_resilience(monkeypatch):
     resilience.reset_breakers()
 
 
+@pytest.fixture(autouse=True)
+def _fresh_upstream_broker():
+    """The upstream MCP broker is process-wide; rebuild it from each test's config."""
+    from src.mcp.upstream.broker import reset_broker
+
+    reset_broker()
+    yield
+    reset_broker()
+
+
 # Hypothesis: 300 examples per property by default; HYPOTHESIS_PROFILE=deep runs
 # 10,000 (the P0 exit gate for the alert normalizer).
 try:

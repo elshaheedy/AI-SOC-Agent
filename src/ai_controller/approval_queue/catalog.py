@@ -413,6 +413,23 @@ ACTION_CATALOG: Tuple[ActionSpec, ...] = (
             FieldSpec("reason", "Reason", False),
         ),
     ),
+    ActionSpec(
+        action_type="upstream_mcp_call",
+        label="Run external MCP tool",
+        description="Run a tool on a connected MCP server (for example Splunk MCP) that is not marked read-only.",
+        category="mcp",
+        risk="high",
+        execution="ready",
+        integration="mcp_upstream",
+        queue_tab="response",
+        notes="Runs the exact tool and arguments shown, on the named connector, once approved.",
+        fields=_fields(
+            FieldSpec("connector_id", "Connector", True, "Connector id from the Connector Hub"),
+            FieldSpec("tool", "Tool", True, "Tool name on the upstream server"),
+            FieldSpec("tool_name", "SamiGPT tool name", False, "Prefixed name the agent called"),
+            FieldSpec("arguments", "Arguments", False, "JSON arguments sent to the tool"),
+        ),
+    ),
 )
 
 _BY_TYPE: Dict[str, ActionSpec] = {spec.action_type: spec for spec in ACTION_CATALOG}
